@@ -36,6 +36,16 @@ to use it. Your license key came by email, and installing sends a code to that s
 This puts everything in a `Squeryl` folder in your home folder, and the guide is in there as `README.md`. Prefer to read
 a script before running it? [install.sh](install.sh) is short.
 
+To put it in another folder, name that folder on the line that runs the installer:
+
+```sh
+curl -fsSL \
+  https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.sh |
+  SQUERYL_DIR="$HOME/Documents/Squeryl" sh
+```
+
+Every command below then runs in that folder, in place of `~/Squeryl`. `./squeryl status` says which folder it is in.
+
 ### With an AI assistant
 If you use an AI assistant that can run commands on your computer, you can give it this prompt instead:
 
@@ -57,7 +67,9 @@ installer prints one more command to run on your own computer, which opens a pri
 in your own browser. Squeryl keeps collecting while the server and Docker run; it does not need the tunnel for that.
 
 Already run a reverse proxy and want Squeryl at an address of your own? Once it is installed, the `README.md` in your
-`Squeryl` folder says what to set, under "Reaching it from other computers".
+Squeryl folder says what to set, under "Reaching it from other computers". The same guide says how to run more than one
+installation on a server, each with its own folder (`SQUERYL_DIR`) and name (`SQUERYL_PROJECT`), under "More than one
+installation on a server".
 
 ### On Windows 11
 1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and open it once.
@@ -81,14 +93,16 @@ Already run a reverse proxy and want Squeryl at an address of your own? Once it 
 3. Paste your license key when it asks, and open the link it prints.
 
 This puts everything in a `Squeryl` folder in your user folder, with the guide in it as `README.md`. Prefer to read the
-script first? [install.ps1](install.ps1) is short.
+script first? [install.ps1](install.ps1) is short. To put it in another folder, run
+`$env:SQUERYL_DIR = 'C:\Path\To\Squeryl'` first, with the folder you want; every command below then runs there.
 
 ### For a whole team on a server
 Not ready yet. A server install with its own web address and HTTPS, for everyone in a team, is coming.
 
 ## Update
 Squeryl does not update by itself. When there is a new version, open **Terminal** (on Windows, **PowerShell**; on
-Linux, a terminal) and run this, with the new version's number in place of `<version>`:
+Linux, a terminal) and run this, with the new version's number in place of `<version>`, and your Squeryl folder in
+place of `~/Squeryl` if you chose another:
 
 ```sh
 cd ~/Squeryl
@@ -118,7 +132,8 @@ This returns to the version you had before the last update. If that update chang
 goes back to the backup taken just before it, and anything added since is set aside.
 
 ## Uninstall
-Open **Terminal** (on Windows, **PowerShell**; on Linux, a terminal) and run:
+Open **Terminal** (on Windows, **PowerShell**; on Linux, a terminal) and run this, with your Squeryl folder in place of
+`~/Squeryl` if you chose another:
 
 ```sh
 cd ~/Squeryl
@@ -135,14 +150,15 @@ cd ~/Squeryl
 ./squeryl uninstall --delete-data
 ```
 
-Your Brands, Campaigns, prompts, answers and sign-ins are deleted. The `backups` folder in `Squeryl` stays, and your settings are
+Your Brands, Campaigns, prompts, answers and sign-ins are deleted. The `backups` folder in your Squeryl folder stays, and your settings are
 saved into it, so you can restore a backup on a new installation later; the uninstall prints the two commands for that.
 Your license key keeps working: installing again sends a new code to your email.
 
 To remove every last trace, after `--delete-data`:
 
-1. Move the `Squeryl` folder in your home folder to the Trash (on Windows, delete it in File Explorer), or on Linux run
-   `rm -rf ~/Squeryl`. This deletes your backups too, so copy any you want to keep somewhere else first.
+1. Move your Squeryl folder (the `Squeryl` folder in your home folder, unless you chose another) to the Trash (on
+   Windows, delete it in File Explorer), or on Linux run `rm -rf ~/Squeryl`. This deletes your backups too, so copy any
+   you want to keep somewhere else first.
 2. Delete Squeryl's image: in Docker Desktop, open **Images** and delete `ghcr.io/localseoguide/squeryl-tracker`. Or,
    on a Mac or Linux, run:
 
