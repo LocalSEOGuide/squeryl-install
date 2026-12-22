@@ -3,7 +3,7 @@
 # and it is short on purpose, so you can read it.
 #
 # What it does: checks Docker is installed, running and usable, asks for your license key, checks that key with Squeryl's license service, makes a
-# folder (~/Squeryl), downloads the Squeryl image, copies the real installer out of that image, and runs it. Nothing is
+# folder (~/Squeryl, or SQUERYL_DIR), downloads the Squeryl image, copies the real installer out of that image, and runs it. Nothing is
 # installed outside that folder and Docker. Your key is kept in that folder and goes nowhere else.
 #
 #   curl -fsSL <address of this file> | sh
@@ -91,8 +91,12 @@ case "$arch" in
 esac
 
 [ ! -f "$DIR/.env" ] || fail "Squeryl is already installed in $DIR. See how it is doing with: cd \"$DIR\" && ./squeryl status"
-[ -z "$(docker ps -aq --filter "label=com.docker.compose.project=$PROJECT" </dev/null)$(docker volume ls -q --filter "label=com.docker.compose.project=$PROJECT" </dev/null)" ] \
-  || fail "Squeryl is already installed on this computer, and one computer takes one installation. Run ./squeryl status in its folder to see how it is doing."
+if [ -n "$(docker ps -aq --filter "label=com.docker.compose.project=$PROJECT" </dev/null)$(docker volume ls -q --filter "label=com.docker.compose.project=$PROJECT" </dev/null)" ]; then
+  # Its containers say which folder it was installed in, wherever that is; once only its data is left, nothing does.
+  other=$(docker ps -a --filter "label=com.docker.compose.project=$PROJECT" --format '{{.Label "com.docker.compose.project.working_dir"}}' </dev/null | grep -v '^$' | head -n 1)
+  [ -z "$other" ] || fail "Squeryl is already installed on this computer, in $other, and one computer takes one installation. See how it is doing with: cd \"$other\" && ./squeryl status"
+  fail "Squeryl is already installed on this computer, and one computer takes one installation. Run ./squeryl status in its folder to see how it is doing."
+fi
 
 # This script may be arriving on stdin (curl | sh), so the key is asked for on the terminal itself.
 if [ -n "${SQUERYL_LICENSE_KEY_FILE:-}" ]; then

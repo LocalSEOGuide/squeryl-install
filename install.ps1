@@ -102,7 +102,13 @@
 
     if (Test-Path -LiteralPath (Join-Path $Dir '.env')) { Fail "Squeryl is already installed in $Dir. See how it is doing with: cd `"$Dir`"; ./squeryl status" }
     $label = "label=com.docker.compose.project=$Project"
-    if (((Docker-Quiet ps -aq --filter $label) -join '') + ((Docker-Quiet volume ls -q --filter $label) -join '')) {
+    $ids = @(Docker-Quiet ps -aq --filter $label)
+    if (($ids -join '') + ((Docker-Quiet volume ls -q --filter $label) -join '')) {
+      # Its containers say which folder it was installed in, wherever that is; once only its data is left, nothing does.
+      # Read from docker inspect, because a --format template needs a double quote that Windows PowerShell would split.
+      $other = ''
+      if ($ids.Count -and $ids[0]) { try { $other = [string](((Docker-Quiet inspect $ids[0]) -join "`n" | ConvertFrom-Json)[0].Config.Labels.'com.docker.compose.project.working_dir') } catch { } }
+      if ($other) { Fail "Squeryl is already installed on this computer, in $other, and one computer takes one installation. See how it is doing with: cd `"$other`"; ./squeryl status" }
       Fail 'Squeryl is already installed on this computer, and one computer takes one installation. Run ./squeryl status in its folder to see how it is doing.'
     }
 

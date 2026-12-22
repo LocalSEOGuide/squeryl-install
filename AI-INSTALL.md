@@ -40,7 +40,8 @@ curl -fsSL https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/
 SQUERYL_LICENSE_KEY_FILE=PATH-TO-THE-KEY-FILE sh squeryl-install.sh
 ```
 
-The first run downloads Squeryl, which can take a few minutes.
+The first run downloads Squeryl, which can take a few minutes. It installs in `~/Squeryl`. If the person wants another
+folder, put `SQUERYL_DIR=` and that folder's full path, in quotes, before `sh`.
 
 If it says Squeryl isn't ready to install yet, tell the person that, and stop. Don't look for another version to install.
 
@@ -57,7 +58,8 @@ terminal of its own, and leave it open while they use the link. Tell them what t
 6. Their first Brand, the name they want tracked, with its first Campaign.
 
 ## 5. See it through
-Everything lives in the `Squeryl` folder in their home folder. When they say they have gone through setup, run:
+Everything lives in the folder the installer named ("Squeryl's folder is …"): `~/Squeryl`, unless they chose another.
+When they say they have gone through setup, run this, with that folder in place of `~/Squeryl`:
 
 ```sh
 cd ~/Squeryl && ./squeryl status
@@ -70,7 +72,7 @@ computer.
 
 ## If something goes wrong
 Stop, and don't improvise. In particular:
-- Don't delete containers, images, volumes or the `Squeryl` folder, and don't run `./squeryl uninstall` or `./squeryl restore`, unless
+- Don't delete containers, images, volumes or the Squeryl folder, and don't run `./squeryl uninstall` or `./squeryl restore`, unless
   the person asks you to after you have explained what it would lose.
 - Don't edit `install.sh`, `squeryl`, `compose.yaml` or `.env` to get past an error.
 
