@@ -8,8 +8,7 @@
 #
 #   irm https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.ps1 | iex
 #
-# $env:SQUERYL_LICENSE_KEY_FILE names a file holding your key, instead of being asked. $env:SQUERYL_DIR chooses another
-# folder. $env:SQUERYL_VERSION chooses another version.
+# The help below lists its settings, with examples. Save this file, then: .\install.ps1 --help
 #
 # It runs inside your own PowerShell window, so it never closes it: when something is wrong it says so and stops. It is
 # written for Windows PowerShell 5.1, which every Windows 11 has, in plain ASCII, which that version reads safely.
@@ -34,6 +33,58 @@
   try { [Console]::OutputEncoding = $Utf8 } catch { }
 
   function Say([string]$Text) { Write-Host $Text }
+  function Show-Help {
+    Say @'
+Installs Squeryl on this Windows computer.
+
+It needs Docker Desktop and your license key. Run it in PowerShell, as yourself, not as an administrator.
+
+HOW TO RUN IT
+  irm https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.ps1 | iex
+
+  Or download install.ps1, read it, and run:
+  powershell -ExecutionPolicy Bypass -File .\install.ps1
+
+SETTINGS
+  Set any of these first, in the same PowerShell window. All are optional, and last until you close the window.
+
+  $env:SQUERYL_DIR               The folder Squeryl goes in. Usually Squeryl, in your home folder.
+                                 [Default: $HOME\Squeryl]
+  $env:SQUERYL_PROJECT           Its name in Docker. Usually squeryl. A second Squeryl needs another name and another
+                                 folder. Small letters, digits, - and _.
+                                 [Default: squeryl]
+  $env:SQUERYL_VERSION           The version to install. Usually the current release.
+                                 [Default: the current release]
+  $env:SQUERYL_LICENSE_KEY_FILE  A file holding your license key, instead of being asked for it.
+                                 [Default: none, so it asks you]
+
+  For testing Squeryl itself:
+  $env:SQUERYL_IMAGE_SOURCE      Where Squeryl's image is downloaded from.
+                                 [Default: ghcr.io/squeryl-ai/squeryl-tracker]
+  $env:SQUERYL_LICENSE_SERVICE   The license service to use.
+                                 [Default: https://license.squeryl-ai.cloud/squeryl]
+
+EXAMPLES
+  In a folder of your choice:
+    $env:SQUERYL_DIR = 'C:\Squeryl'
+    irm https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.ps1 | iex
+
+  A second Squeryl on the same computer, with every setting:
+    $env:SQUERYL_DIR = "$HOME\Squeryl-2"
+    $env:SQUERYL_PROJECT = 'squeryl-2'
+    $env:SQUERYL_VERSION = '1.2.3'
+    $env:SQUERYL_LICENSE_KEY_FILE = "$HOME\squeryl-key.txt"
+    irm https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.ps1 | iex
+
+  This help, without saving the file first:
+    & ([scriptblock]::Create((irm https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.ps1))) --help
+
+AFTERWARDS
+  cd ~\Squeryl; ./squeryl help     (or the folder you chose)
+
+More: https://github.com/LocalSEOGuide/squeryl-install
+'@
+  }
   # A stop, not an exit: an exit would close the window this runs in, before anyone could read why.
   function Fail([string]$Text) { throw (New-Object System.OperationCanceledException $Text) }
   function Docker-Quiet {   # docker, its error output dropped; $LASTEXITCODE says how it went
@@ -55,6 +106,10 @@
 
   $pushed = $false
   try {
+    if ($args.Count -gt 0) {
+      if (@('-h', '-help', '--help', 'help') -contains $args[0]) { Show-Help; $global:LASTEXITCODE = 0; return }
+      Fail "install.ps1 does not understand $($args[0]). To see what it can do: .\install.ps1 --help"
+    }
     # Before anything else, and before asking for a key: until the first release, there is nothing to install.
     if (-not $Version) {
       Say "Squeryl isn't ready to install yet, so nothing was changed on this computer."
@@ -203,6 +258,6 @@
   } finally {
     if ($pushed) { Pop-Location }
   }
-}
+} @args
 # Saved to a file and run with -File, as an assistant does, the result is this script's exit code too.
 if ($PSCommandPath) { exit $global:LASTEXITCODE }

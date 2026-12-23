@@ -4,7 +4,8 @@ Squeryl tracks how AI answers talk about your brands. It runs on your own comput
 to use it. Your license key came by email, and installing sends a code to that same address.
 
 - [Install](#install): [on a Mac](#on-a-mac) · [with an AI assistant](#with-an-ai-assistant) ·
-  [on Linux](#on-linux) · [on Windows 11](#on-windows-11)
+  [on Linux](#on-linux) · [on Windows 11](#on-windows-11) ·
+  [for a team, on a server](#for-a-whole-team-on-a-server)
 - [Update](#update)
 - [Uninstall](#uninstall)
 - [Need help?](#need-help)
@@ -66,8 +67,8 @@ Squeryl answers only on the computer it is installed on, at `http://localhost`. 
 installer prints one more command to run on your own computer, which opens a private tunnel to it, so the link works
 in your own browser. Squeryl keeps collecting while the server and Docker run; it does not need the tunnel for that.
 
-Already run a reverse proxy and want Squeryl at an address of your own? Once it is installed, the `README.md` in your
-Squeryl folder says what to set, under "Reaching it from other computers". The same guide says how to run more than one
+To give an installation on a server its own web address, or put it behind a proxy you already run, see "A web address for a
+team" in the `README.md` in your Squeryl folder. The same guide says how to run more than one
 installation on a server, each with its own folder (`SQUERYL_DIR`) and name (`SQUERYL_PROJECT`), under "More than one
 installation on a server".
 
@@ -97,7 +98,51 @@ script first? [install.ps1](install.ps1) is short. To put it in another folder, 
 `$env:SQUERYL_DIR = 'C:\Path\To\Squeryl'` first, with the folder you want; every command below then runs there.
 
 ### For a whole team on a server
-Not ready yet. A server install with its own web address and HTTPS, for everyone in a team, is coming.
+This puts Squeryl on a server of its own, at an address such as `https://squeryl.example.com` that your whole team opens. You
+need a server running Ubuntu, a domain name, and a license for several people.
+
+1. Where you manage your domain's DNS, add an **A record** for the name you want, such as `squeryl`, with the server's IP
+   address.
+2. Sign in to the server as `root`, with SSH or your provider's browser terminal, and run:
+
+   ```sh
+   curl -fsSL \
+     https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/server.sh |
+     sh
+   ```
+
+   If you were given a private version of Squeryl to install, put `SQUERYL_VERSION=<private-image-tag>` before `sh`, with the
+   version you were given in place of `<private-image-tag>`.
+3. Paste your license key and type the web address when it asks.
+4. Open the link it prints, in your own browser.
+
+It installs Docker if the server has none, and **Traefik**, which looks after the server's web addresses and their https
+certificates. It is safe to run again: it does only what is still missing. Prefer to read it first?
+[server.sh](server.sh) says what it does at the top.
+
+- **The account:** Squeryl runs under an account called `squeryl`. For another name, put `SQUERYL_ACCOUNT=<name>` before `sh`.
+- **A second Squeryl on the same server:** run the same command with another account name and give it another address.
+- **Every setting, with commands to copy:** end the command with `sh -s -- --help` in place of `sh`. `install.sh` has the same.
+- **Other programs on the same server** can have addresses too, through the same Traefik. To set up only Docker and Traefik,
+  end the command with `sh -s -- --prepare-only` in place of `sh`.
+
+#### What `server.sh` gives your server
+- **Room for several programs.** One Traefik holds the web ports and sends each address to the program it belongs to, so
+  Squeryl can share the server with a second Squeryl or with something else.
+- **https without any work.** Each address gets its own certificate, and Traefik renews it.
+- **Nothing public by accident.** Traefik serves only a program that asks for an address.
+- **A check that it works.** It starts a small test container and opens it through Traefik, rather than trusting that Traefik
+  is running.
+- **No harm in running it again.** It adds only what is missing, and keeps a Traefik that already works.
+- **Test certificates, if you are practising.** With `SQUERYL_STAGING=1` before `sh`, every address on the server gets a test
+  certificate. Browsers warn about those, but they don't use up the weekly limit on real ones.
+
+**As a post-install script.** Many hosting providers can run a script as they make a server. Give them this one, under any
+name you like, and the server is ready when you first sign in. With nobody there to answer questions, it sets up Docker and
+Traefik and stops. Never put a license key or a password in such a script.
+
+**What it leaves to you:** the DNS record, your provider's firewall, the server's own updates, and copies of your backups
+somewhere else.
 
 ## Update
 Squeryl does not update by itself. When there is a new version, open **Terminal** (on Windows, **PowerShell**; on
