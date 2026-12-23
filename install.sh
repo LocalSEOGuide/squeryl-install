@@ -8,9 +8,65 @@
 #
 #   curl -fsSL <address of this file> | sh
 #
-# SQUERYL_LICENSE_KEY_FILE names a file holding your key, instead of being asked. SQUERYL_DIR chooses another folder.
-# SQUERYL_VERSION chooses another version.
+# The help below lists its settings, with examples: curl … | sh -s -- --help, or sh install.sh --help
 set -eu
+
+show_help() {
+  cat <<'EOF'
+Installs Squeryl on this computer, a Mac or Linux.
+
+It needs Docker (Docker Desktop on a Mac) and your license key. Run it as yourself, not as root.
+For a team on a server, with a web address of its own, use server.sh instead: sh server.sh --help
+
+HOW TO RUN IT
+  curl -fsSL https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.sh | sh
+
+  Or download install.sh, read it, and run:  sh install.sh
+
+SETTINGS
+  Put any of these before sh. All are optional.
+
+  SQUERYL_DIR               The folder Squeryl goes in. Usually Squeryl, in your home folder.
+                            [Default: $HOME/Squeryl]
+  SQUERYL_PROJECT           Its name in Docker. Usually squeryl. A second Squeryl needs another name and another folder.
+                            Small letters, digits, - and _.
+                            [Default: squeryl]
+  SQUERYL_VERSION           The version to install. Usually the current release.
+                            [Default: the current release]
+  SQUERYL_LICENSE_KEY_FILE  A file holding your license key, instead of being asked for it.
+                            [Default: none, so it asks you]
+
+  For testing Squeryl itself:
+  SQUERYL_IMAGE_SOURCE      Where Squeryl's image is downloaded from.
+                            [Default: ghcr.io/squeryl-ai/squeryl-tracker]
+  SQUERYL_LICENSE_SERVICE   The license service to use.
+                            [Default: https://license.squeryl-ai.cloud/squeryl]
+
+EXAMPLES
+  In a folder of your choice:
+    curl -fsSL https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.sh |
+      SQUERYL_DIR="$HOME/Documents/Squeryl" sh
+
+  A second Squeryl on the same computer:
+    curl -fsSL https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.sh |
+      SQUERYL_DIR="$HOME/Squeryl-2" SQUERYL_PROJECT=squeryl-2 sh
+
+  With every setting, from a copy you downloaded:
+    SQUERYL_DIR="$HOME/Squeryl-2" SQUERYL_PROJECT=squeryl-2 SQUERYL_VERSION=1.2.3 \
+      SQUERYL_LICENSE_KEY_FILE="$HOME/squeryl-key.txt" sh install.sh
+
+AFTERWARDS
+  cd ~/Squeryl && ./squeryl help     (or the folder you chose)
+
+More: https://github.com/LocalSEOGuide/squeryl-install
+EOF
+}
+
+case "${1:-}" in
+  "") ;;
+  -h | --help | help) show_help; exit 0 ;;
+  *) printf '❌ install.sh does not understand %s. To see what it can do: sh install.sh --help\n' "$1" >&2; exit 1 ;;
+esac
 
 RELEASE=""   # the current release, such as 0.1.0: set here each time one is published. Empty means none yet.
 VERSION=${SQUERYL_VERSION:-$RELEASE}

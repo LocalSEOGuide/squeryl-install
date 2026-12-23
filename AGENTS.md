@@ -12,6 +12,14 @@ installer out of that image and runs it. The real installer travels inside each 
 installs: fixes to the installer belong there, not here. A change to one starter belongs in the other too.
 
 - **`install.sh` is plain `sh` only.** It runs on customers' machines, usually piped from `curl`.
+- **`server.sh` prepares an Ubuntu server (Docker and one shared Traefik), then runs `install.sh`.** Keep the first half free of
+  anything about Squeryl: other programs use the same Traefik, and count on its entry points `web` and `websecure`, its
+  certificate resolver `letsencrypt`, and nothing being served without the label `traefik.enable=true`. It must stay safe to
+  run twice, never replace a Traefik that works, and finish by itself when there is no terminal, because hosting providers
+  run it unattended as a new server is made.
+- **Each script answers `--help`** before it checks anything, with every setting it reads, its default, and commands to copy. A setting
+  added, changed or removed changes that help too: the pull request's check fails on one it does not name. Examples use made-up
+  names (`example.com`, `1.2.3`).
 - **Nothing it runs may read from stdin**, because when piped, stdin is the script itself. That is why each command that
   could read has `</dev/null`.
 - **`install.ps1` is for Windows PowerShell 5.1, which every Windows 11 has, and is plain ASCII**, because 5.1 reads a

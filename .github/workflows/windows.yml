@@ -42,6 +42,27 @@ jobs:
           if ($out -notmatch "isn't ready to install yet") { throw 'did not say it is not ready' }
           'the window is still open'
           $global:LASTEXITCODE = 0
+      - name: Asked for help, it gives it, saved as a file or not
+        shell: powershell
+        run: |
+          $file = powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 --help | Out-String
+          if ($LASTEXITCODE -ne 0) { throw "exited $LASTEXITCODE" }
+          $block = & ([scriptblock]::Create((Get-Content -Raw install.ps1))) --help 6>&1 | Out-String
+          foreach ($out in $file, $block) { if ($out -notmatch 'EXAMPLES') { throw "no help: $out" } }
+      - name: The help gives every setting each script reads, and its default
+        shell: bash
+        run: |
+          for f in install.sh server.sh install.ps1; do
+            # Two are not for people: one passes between our own scripts, the other is for the rehearsal.
+            for name in $(grep -v '^ *#' "$f" | grep -oE 'SQUERYL_[A-Z_]+' | sort -u | grep -v -e SQUERYL_SERVER -e SQUERYL_PS_ON_UNIX); do
+              # Its entry, up to the next setting or blank line, has to say what it is without one too.
+              tr -d '\r' < "$f" | awk -v name="$name" '/^SETTINGS/ {on = 1} /^EXAMPLES/ {on = 0}
+                on && (/^  (.env:)?SQUERYL_/ || /^$/) {mine = ($1 == name || $1 == "$env:" name)} on && mine' |
+                grep -q '\[Default: .*\]$' || { echo "$f: --help does not explain $name and give its default"; exit 1; }
+            done
+          done
+          # Git may have given these Windows line endings here, which sh can't read.
+          for f in install.sh server.sh; do tr -d '\r' < "$f" | sh -s -- --help | grep -q '^EXAMPLES'; done
       - name: This runner's Docker is running, with its Windows containers
         shell: powershell
         # The runner's Docker service is not always up when a job starts, and a check that the installer stops at
