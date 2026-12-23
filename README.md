@@ -98,12 +98,11 @@ script first? [install.ps1](install.ps1) is short. To put it in another folder, 
 `$env:SQUERYL_DIR = 'C:\Path\To\Squeryl'` first, with the folder you want; every command below then runs there.
 
 ### For a whole team on a server
-This puts Squeryl on a server of its own, at an address such as `https://squeryl.example.com` that your whole team opens. You
-need a server running Ubuntu, a domain name, and a license for several people.
+This puts Squeryl on a server of its own, at an `https://` address that your whole team opens. You need a server running
+Ubuntu and a license for several people. On a Hostinger server you need no domain name. On any other, first point one at the
+server ([below](#an-address-of-your-own)).
 
-1. Where you manage your domain's DNS, add an **A record** for the name you want, such as `squeryl`, with the server's IP
-   address.
-2. Sign in to the server as `root`, with SSH or your provider's browser terminal, and run:
+1. Sign in to the server as `root`, with SSH or your provider's browser terminal, and run:
 
    ```sh
    curl -fsSL \
@@ -113,15 +112,39 @@ need a server running Ubuntu, a domain name, and a license for several people.
 
    If you were given a private version of Squeryl to install, put `SQUERYL_VERSION=<private-image-tag>` before `sh`, with the
    version you were given in place of `<private-image-tag>`.
-3. Paste your license key and type the web address when it asks.
-4. Open the link it prints, in your own browser.
+2. Paste your license key when it asks. If the server isn't Hostinger's, it asks for the web address too.
+3. Open the link it prints, in your own browser.
 
 It installs Docker if the server has none, and **Traefik**, which looks after the server's web addresses and their https
-certificates. It is safe to run again: it does only what is still missing. Prefer to read it first?
-[server.sh](server.sh) says what it does at the top.
+certificates. Prefer to read it first? [server.sh](server.sh) says what it does at the top.
 
+#### An address of your own
+A Hostinger server already has a name, and Squeryl uses it with its own in front, such as
+`https://squeryl.srvNNNNNNN.hstgr.cloud`. The name goes with the server. To use your own domain instead, there or on any other
+server:
+
+1. Where you manage your domain's DNS, add an **A record** for the name you want, such as `squeryl`, with the server's IP
+   address.
+2. Put `SQUERYL_ADDRESS=squeryl.example.com` before `sh`, with your name. If Squeryl is already there, running the command
+   again this way changes its address.
+
+#### Look first
+Neither of these changes anything on the server:
+
+- **What is here:** end the command with `sh -s -- --status` in place of `sh`. It lists Docker, Traefik and every Squeryl, with
+  each one's settings and the command that says more about it.
+- **What a command would do:** end it with `sh -s -- --dry-run`, with the same settings before `sh`. It says what each step
+  would do, and fails if the real command would refuse.
+
+`install.sh` has both too, and so does `install.ps1`, whose `--help` shows how to give it an option.
+
+#### Good to know
+- **Running it again is safe.** It adds what is missing and leaves the rest alone. An address or a version that you name, and
+  that differs from what is there, is changed to match. It backs up before a new version, and refuses an older one that it
+  can tell is older.
 - **The account:** Squeryl runs under an account called `squeryl`. For another name, put `SQUERYL_ACCOUNT=<name>` before `sh`.
-- **A second Squeryl on the same server:** run the same command with another account name and give it another address.
+- **A second Squeryl on the same server:** run the same command with another account name. On a Hostinger server
+  it gets an address of its own; on another, give it one.
 - **Every setting, with commands to copy:** end the command with `sh -s -- --help` in place of `sh`. `install.sh` has the same.
 - **Other programs on the same server** can have addresses too, through the same Traefik. To set up only Docker and Traefik,
   end the command with `sh -s -- --prepare-only` in place of `sh`.
@@ -133,7 +156,7 @@ certificates. It is safe to run again: it does only what is still missing. Prefe
 - **Nothing public by accident.** Traefik serves only a program that asks for an address.
 - **A check that it works.** It starts a small test container and opens it through Traefik, rather than trusting that Traefik
   is running.
-- **No harm in running it again.** It adds only what is missing, and keeps a Traefik that already works.
+- **Your changes are kept.** Traefik's settings are brought up to date when you run it again, unless you have edited them.
 - **Test certificates, if you are practising.** With `SQUERYL_STAGING=1` before `sh`, every address on the server gets a test
   certificate. Browsers warn about those, but they don't use up the weekly limit on real ones.
 
@@ -141,8 +164,8 @@ certificates. It is safe to run again: it does only what is still missing. Prefe
 name you like, and the server is ready when you first sign in. With nobody there to answer questions, it sets up Docker and
 Traefik and stops. Never put a license key or a password in such a script.
 
-**What it leaves to you:** the DNS record, your provider's firewall, the server's own updates, and copies of your backups
-somewhere else.
+**What it leaves to you:** the DNS record for a domain of your own, your provider's firewall, the server's own updates, and
+copies of your backups somewhere else.
 
 ## Update
 Squeryl does not update by itself. When there is a new version, open **Terminal** (on Windows, **PowerShell**; on

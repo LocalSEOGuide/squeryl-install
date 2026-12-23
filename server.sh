@@ -1,6 +1,6 @@
 #!/bin/sh
-# Prepares an Ubuntu server for Squeryl, then installs Squeryl on it. Run it as root. It is safe to run again: it does only
-# what is still missing.
+# Prepares an Ubuntu server for Squeryl, then installs Squeryl on it. Run it as root. It is safe to run again: it adds what
+# is missing, changes what you ask for that differs, and leaves the rest alone.
 #
 #   curl -fsSL <address of this file> | sh
 #
@@ -8,7 +8,7 @@
 #    https certificate, and passes each web address to the program it belongs to, so a server can run several Squeryls, and
 #    other programs beside them. One already here is used, not replaced.
 # 2. Squeryl: an account to run it under (your SSH keys work for it too), then install.sh there, which asks for your license
-#    key and the web address.
+#    key. On a Hostinger server its web address is a name Hostinger already gives the server. On another it asks for one.
 #
 # With nobody there to answer, as in a hosting provider's post-install script, it stops after 1. So it does with
 # --prepare-only: curl … | sh -s -- --prepare-only
@@ -21,10 +21,21 @@ show_help() {
 Prepares an Ubuntu server and installs Squeryl on it, at a web address of its own.
 
 First it sets up the server: Docker if there is none, and one Traefik, which gives every program on the server its https
-address. Then it makes an account for Squeryl and installs it there. It is safe to run again: it does only what is missing.
+address. Then it makes an account for Squeryl and installs it there.
 
-Before you start, point the web address at this server with a DNS A record, let ports 80 and 443 in through your
-provider's firewall, and have your license key ready.
+Before you start, have your license key ready. If your provider has a firewall switched on, let ports 80 and 443 in.
+
+THE WEB ADDRESS
+  On a Hostinger server you need no domain. Squeryl uses the name Hostinger already gives the server, with its own in
+  front, such as squeryl.srvNNNNNNN.hstgr.cloud.
+
+  To use a domain of your own, there or on any other server, first point it at the server with a DNS A record. Then set
+  SQUERYL_ADDRESS, or change to it later with ./squeryl address.
+
+RUNNING IT AGAIN
+  It is safe at any time. It adds what is missing, and a SQUERYL_ADDRESS or SQUERYL_VERSION that differs from what is
+  there is changed to match, with a backup before a new version. What you don't name stays as it is, and so do your data
+  and your license key.
 
 HOW TO RUN IT
   Signed in to the server as root:
@@ -35,6 +46,9 @@ HOW TO RUN IT
 OPTIONS
   --prepare-only            Set up Docker and Traefik, then stop. It also stops there when nobody is present to answer, as in
                             a hosting provider's post-install script.
+  --status                  Show what is on this server: Docker, Traefik and every Squeryl. It changes nothing.
+  --dry-run                 Show what this command would do, with the settings you give it, and change nothing. It fails if
+                            the real one would refuse.
   -h, --help                Show this help.
 
 SETTINGS
@@ -42,15 +56,16 @@ SETTINGS
 
   SQUERYL_ACCOUNT           The account that runs Squeryl, new or already there. Usually squeryl.
                             [Default: squeryl]
-  SQUERYL_ADDRESS           Its web address, such as squeryl.example.com, instead of being asked for it.
-                            [Default: none, so it asks you]
+  SQUERYL_ADDRESS           Its web address, such as squeryl.example.com. On a Squeryl already here, its new address.
+                            [Default: on a Hostinger server, the ready-made one above. On any other, none, so it asks you]
   SQUERYL_DIR               The folder Squeryl goes in. Usually Squeryl, in the account's home folder.
                             [Default: Squeryl, in the account's home folder, such as /home/squeryl/Squeryl]
   SQUERYL_PROJECT           Its name in Docker. Usually the account's name. A second Squeryl under the same account needs
                             another name and another folder. Small letters, digits, - and _.
                             [Default: the account's name]
-  SQUERYL_VERSION           The version to install. Usually the current release.
-                            [Default: the current release]
+  SQUERYL_VERSION           The version to install. Usually the current release. On a Squeryl already here, the newer
+                            version to update it to.
+                            [Default: the current release. A Squeryl already here stays on its version]
   SQUERYL_LICENSE_KEY_FILE  A file holding your license key, instead of being asked for it. The account must be able to
                             read it.
                             [Default: none, so it asks you]
@@ -67,17 +82,28 @@ SETTINGS
                             [Default: https://license.squeryl-ai.cloud/squeryl]
 
 EXAMPLES
+  What is on this server:
+    curl -fsSL https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/server.sh | sh -s -- --status
+
+  What an update would do, without doing it:
+    curl -fsSL https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/server.sh |
+      SQUERYL_VERSION=1.2.3 sh -s -- --dry-run
+
+  At an address of your own:
+    curl -fsSL https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/server.sh |
+      SQUERYL_ADDRESS=squeryl.example.com sh
+
   Only prepare the server:
     curl -fsSL https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/server.sh |
       sh -s -- --prepare-only
 
   A second Squeryl, under an account of its own:
     curl -fsSL https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/server.sh |
-      SQUERYL_ACCOUNT=team2 SQUERYL_ADDRESS=team2.example.com sh
+      SQUERYL_ACCOUNT=team2 sh
 
   A second Squeryl, under the same account, in another folder:
     curl -fsSL https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/server.sh |
-      SQUERYL_DIR=/home/squeryl/squeryl-2 SQUERYL_PROJECT=squeryl-2 SQUERYL_ADDRESS=team2.example.com sh
+      SQUERYL_DIR=/home/squeryl/squeryl-2 SQUERYL_PROJECT=squeryl-2 sh
 
   From your own computer, with copies of server.sh and install.sh in /srv/squeryl on the server, and every choice made:
     ssh -t root@server.example.com 'cd /srv/squeryl && SQUERYL_ACCOUNT=squeryl SQUERYL_DIR=/home/squeryl/squeryl-2 SQUERYL_PROJECT=squeryl-2 SQUERYL_ADDRESS=team2.example.com SQUERYL_VERSION=1.2.3 SQUERYL_STARTER_URL=file:///srv/squeryl/install.sh sh server.sh'
@@ -99,17 +125,24 @@ STAGING=https://acme-staging-v02.api.letsencrypt.org/directory
 
 say()  { printf '%s\n' "$*"; }
 fail() { printf '❌ %s\n' "$*" >&2; exit 1; }
+# With --dry-run, each step says what it would do in place of doing it.
+dry()  { [ -n "$dry_run" ]; }
+plan() { printf '%-9s %s\n' "$1" "$2"; }
 
 # All of it is in functions, called on the last line, so a download that is cut short runs nothing.
 main() {
-  prepare_only=""
-  case "${1:-}" in
-    "") ;;
-    --prepare-only) prepare_only=1 ;;
-    -h | --help | help) show_help; return ;;
-    *) fail "server.sh does not understand $1. To see what it can do: sh server.sh --help" ;;
-  esac
+  prepare_only="" dry_run="" status=""
+  for option in "$@"; do
+    case "$option" in
+      --prepare-only) prepare_only=1 ;;
+      --dry-run) dry_run=1 ;;
+      --status) status=1 ;;
+      -h | --help | help) show_help; return ;;
+      *) fail "server.sh does not understand $option. To see what it can do: sh server.sh --help" ;;
+    esac
+  done
   [ "$(id -u)" = 0 ] || fail "Run this as root: put sudo before sh at the end of the command."
+  if [ -n "$status" ]; then show_status; return; fi
   case "$ACCOUNT" in
     [!a-z]* | *[!a-z0-9_-]*) fail "$ACCOUNT can't be an account name. Use small letters, digits, - and _, starting with a letter." ;;
   esac
@@ -119,12 +152,23 @@ main() {
 
   need_docker
   need_traefik
-  if [ -n "$prepare_only" ]; then say "✅ This server is ready: Docker, and Traefik for its web addresses."; return; fi
-  install_squeryl
+  if [ -z "$prepare_only" ]; then install_squeryl
+  elif ! dry; then say "✅ This server is ready: Docker, and Traefik for its web addresses."
+  fi
+  ! dry || { say ""; say "Nothing was changed."; }
 }
 
+docker_installed() { command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1 </dev/null; }
+docker_up() { docker info >/dev/null 2>&1 </dev/null; }
+docker_version() { docker version --format '{{.Server.Version}}' 2>/dev/null </dev/null; }
+
 need_docker() {
-  if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>&1 </dev/null; then
+  if docker_installed && docker_up; then
+    if dry; then plan Docker "already here, nothing to do"; else say "✅ Docker is already here"; fi
+    return
+  fi
+  if ! docker_installed; then
+    if dry; then plan Docker "would be installed, from Ubuntu's own packages"; return; fi
     say "▶ Installing Docker. This can take a few minutes…"
     # A new server may still be installing its own updates, so wait for those rather than fail.
     log=$(mktemp)
@@ -133,10 +177,10 @@ need_docker() {
     } > "$log" 2>&1 </dev/null || { tail -n 20 "$log" >&2; fail "Docker could not be installed. The lines above say why."; }
     rm -f "$log"
   fi
-  docker info >/dev/null 2>&1 </dev/null && return
+  if dry; then plan Docker "here but not running, so it would be started"; return; fi
   systemctl enable --now docker >/dev/null 2>&1 </dev/null || true
   tries=0
-  until docker info >/dev/null 2>&1 </dev/null; do
+  until docker_up; do
     tries=$((tries + 1))
     [ "$tries" -le 30 ] || fail "Docker is installed but did not start. To see why: journalctl -u docker"
     sleep 2
@@ -149,27 +193,72 @@ need_docker() {
 
 need_traefik() {
   if in_use 443 || in_use 80; then
-    traefik_works 5 || fail "Something on this server already holds port 80 or 443, and it is not a Traefik that Squeryl can use.
+    # A dry run can only look for one: proving that it works takes a test container.
+    if dry; then [ -n "$(traefik_running)" ]; else traefik_works 5; fi || fail "Something on this server already holds port 80 or 443, and it is not a Traefik that Squeryl can use.
    If it is a web server or proxy you want to keep, install Squeryl with install.sh and put it behind that: Squeryl's README
    says how, under \"Behind your own proxy\". If it is the Traefik a hosting provider put here, it may be too old for this Docker.
    To let this script put a new one in its place, run these two, then this again:
      docker rm -f \$(docker ps -q --filter name=traefik)
      mv $TRAEFIK_DIR $TRAEFIK_DIR.old"
+    if ! dry; then say "✅ Traefik is already here"
+    elif [ "$(traefik_settings)" = older ]; then plan Traefik "would get newer settings. Every web address here would pause for a few seconds"
+    else plan Traefik "already here, nothing to do"
+    fi
+    keep_traefik_current
     set_staging
     return
   fi
+  if dry; then plan Traefik "would be started, to look after this server's web addresses and certificates"; set_staging; return; fi
   say "▶ Starting Traefik, which looks after this server's web addresses and certificates"
   mkdir -p "$TRAEFIK_DIR"
-  [ -f "$TRAEFIK_DIR/docker-compose.yml" ] || traefik_file > "$TRAEFIK_DIR/docker-compose.yml"
+  [ -f "$TRAEFIK_DIR/docker-compose.yml" ] || { traefik_file > "$TRAEFIK_DIR/docker-compose.yml"; remember_traefik; }
   [ -f "$TRAEFIK_DIR/.env" ] || : > "$TRAEFIK_DIR/.env"
   set_staging
   traefik_up
   traefik_works 30 || fail "Traefik did not start as it should. To see why: docker logs traefik"
 }
 
+traefik_running() {   # the image of the Traefik on this server, or nothing
+  docker ps --format '{{.Image}}' 2>/dev/null </dev/null | grep -E '(^|/)traefik(:|@|$)' | head -n 1 || true
+}
+
 traefik_up() {
   (cd "$TRAEFIK_DIR" && docker compose up -d --quiet-pull) >/dev/null 2>&1 </dev/null ||
     (cd "$TRAEFIK_DIR" && docker compose up -d) </dev/null || fail "Traefik could not be started. The lines above say why."
+}
+
+# What this script last wrote is remembered by its fingerprint, so a file changed by hand is never written over.
+fingerprint() { sha256sum | cut -d ' ' -f 1; }
+remember_traefik() { fingerprint < "$TRAEFIK_DIR/docker-compose.yml" > "$TRAEFIK_DIR/.written-by-server.sh"; }
+
+traefik_settings() {   # whose settings it runs on: current or older (this script wrote them), edited, or other
+  file=$TRAEFIK_DIR/docker-compose.yml
+  grep -q "made by Squeryl's server.sh" "$file" 2>/dev/null || { printf other; return; }
+  now=$(fingerprint < "$file")
+  if [ "$now" = "$(traefik_file | fingerprint)" ]; then printf current
+  elif [ "$now" = "$(cat "$TRAEFIK_DIR/.written-by-server.sh" 2>/dev/null)" ]; then printf older
+  else printf edited
+  fi
+}
+
+keep_traefik_current() {   # a newer server.sh may write other settings than the one that made this Traefik
+  ! dry || return 0
+  file=$TRAEFIK_DIR/docker-compose.yml
+  case "$(traefik_settings)" in
+    current) remember_traefik; return ;;
+    edited) say "   Its settings in $file are not the ones this script writes, so they are left as they are."; return ;;
+    other) return ;;
+  esac
+  say "▶ Updating Traefik's settings. Every web address on this server pauses for a few seconds"
+  cp "$file" "$file.before"
+  traefik_file > "$file"
+  if ! (traefik_up) || ! traefik_works 30; then
+    mv "$file.before" "$file"
+    traefik_up
+    fail "Traefik did not work with its new settings, so the old ones were put back. Please tell $SUPPORT."
+  fi
+  rm -f "$file.before"
+  remember_traefik
 }
 
 set_staging() {   # test certificates and real ones are kept apart, so changing over asks for new ones
@@ -178,12 +267,14 @@ set_staging() {   # test certificates and real ones are kept apart, so changing 
     0) server=""; store="" ;;
     *) server=$STAGING; store=acme-staging ;;
   esac
+  if dry && [ ! -f "$TRAEFIK_DIR/docker-compose.yml" ]; then plan "" "with $([ -n "$server" ] && printf test || printf real) certificates"; return; fi
   grep -q TRAEFIK_ACME_SERVER "$TRAEFIK_DIR/docker-compose.yml" 2>/dev/null ||
     fail "The Traefik on this server was not made by this script, so SQUERYL_STAGING can't change which certificates it gets."
   before=$(cat "$TRAEFIK_DIR/.env" 2>/dev/null || true)
   after=$(printf '%s\n' "$before" | grep -v -e '^TRAEFIK_ACME_SERVER=' -e '^TRAEFIK_ACME_STORE=' -e '^$' || true)
   [ -z "$server" ] || after=$(printf '%s\nTRAEFIK_ACME_SERVER=%s\nTRAEFIK_ACME_STORE=%s' "$after" "$server" "$store")
   [ "$before" != "$after" ] || return 0
+  if dry; then plan "" "would change every address on this server to $([ -n "$server" ] && printf test || printf real) certificates"; return; fi
   printf '%s\n' "$after" | grep -v '^$' > "$TRAEFIK_DIR/.env" || true
   ! in_use 443 || traefik_up
 }
@@ -258,16 +349,28 @@ install_squeryl() {
   home=$(getent passwd "$ACCOUNT" | cut -d: -f6 || true)
   folder=${SQUERYL_DIR:-${home:-/home/$ACCOUNT}/Squeryl}
   if [ -n "$home" ] && [ -f "$folder/.env" ]; then
+    if dry; then match_settings; return; fi
     cd "$home"
-    say "✅ Squeryl is already installed on this server, under the account $ACCOUNT."
-    as_account sh -c 'cd "$1" && ./squeryl status' sh "$folder" </dev/null || true
+    say "✅ Squeryl $(setting PS_IMAGE_TAG) is already here, in $folder"
+    match_settings
+    squeryl status || true
     next_time
     return
   fi
   if [ -z "${SQUERYL_LICENSE_KEY_FILE:-}" ] && ! ( : < /dev/tty ) 2>/dev/null; then
+    if dry; then plan Squeryl "would not be installed, because nobody is here to type the license key"; return; fi
     say "✅ This server is ready for Squeryl. To install it, sign in to the server and run the same command again."
     return
   fi
+
+  project=${SQUERYL_PROJECT:-$ACCOUNT}
+  address=${SQUERYL_ADDRESS:-} ready_made=""
+  if [ -z "$address" ]; then
+    address=$(ready_made_name "$project")
+    [ -z "$address" ] || ready_made=1
+  fi
+  starter=$(mktemp)
+  if dry; then plan_install; rm -f "$starter"; return; fi
 
   if [ -z "$home" ]; then
     say "▶ Making the account $ACCOUNT, which runs Squeryl"
@@ -282,13 +385,99 @@ install_squeryl() {
   fi
 
   cd "$home"
-  starter=$(mktemp)
-  curl -fsSL "$STARTER" -o "$starter" </dev/null || fail "Could not download Squeryl's installer. If it keeps happening, write to $SUPPORT."
+  [ -z "$ready_made" ] || say "▶ Its web address will be https://$address, from the name Hostinger gives this server"
+  get_starter
   # Docker knows each installation by a project name. The account's name serves, so two accounts never share one.
-  as_account env SQUERYL_SERVER=1 SQUERYL_PROJECT="${SQUERYL_PROJECT:-$ACCOUNT}" sh < "$starter"
+  as_account env SQUERYL_SERVER=1 SQUERYL_PROJECT="$project" SQUERYL_ADDRESS="$address" sh < "$starter"
   rm -f "$starter"
   next_time
+  [ -z "$ready_made" ] || say "To use a domain of your own instead, point it at this server, then: ./squeryl address https://squeryl.example.com"
 }
+
+get_starter() {
+  curl -fsSL "$STARTER" -o "$starter" </dev/null || fail "Could not download Squeryl's installer. If it keeps happening, write to $SUPPORT."
+}
+
+plan_install() {   # --dry-run, with no Squeryl here yet
+  if [ -n "$home" ]; then plan Account "$ACCOUNT is already here"; else plan Account "$ACCOUNT would be made, to run Squeryl"; fi
+  if docker_installed && docker_up; then   # the starter knows what it would refuse
+    get_starter
+    SQUERYL_SERVER=1 SQUERYL_DIR="$folder" SQUERYL_PROJECT="$project" sh "$starter" --dry-run </dev/null || { rm -f "$starter"; exit 1; }
+  else
+    plan Squeryl "would be installed in $folder, as $project"
+  fi
+  if [ -z "$address" ]; then plan Address "it would ask for one"; return; fi
+  plan Address "would be https://$(plain "$address")${ready_made:+, from the name Hostinger gives this server}"
+  where_it_leads "$(plain "$address")"
+}
+
+where_it_leads() {   # for --dry-run: the real one proves this through Traefik, which takes a test container
+  ip=$(this_server)
+  leads=$(getent ahostsv4 "$1" | awk 'NR == 1 {print $1}')
+  if [ -z "$leads" ]; then plan "" "but it leads nowhere yet: it needs a DNS A record for $ip"
+  elif [ "$leads" != "$ip" ]; then plan "" "but it leads to $leads, and this server is $ip. Unless that is a proxy of yours, change it first"
+  fi
+  plan "" "Its https certificate can't be known until a real run asks for it"
+}
+
+this_server() { ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n 1; }
+plain() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed 's,^https://,,; s,/$,,'; }   # an address as people type it, to its name
+
+ready_made_name() {   # ready_made_name PROJECT: a web address that needs no domain, or nothing. Hostinger names every server, and
+  # any name in front of that one leads to the server too. Another provider's server has no such name, so it is asked for.
+  ip=$(this_server)
+  [ -n "$ip" ] || return 0
+  server=$(getent hosts "$ip" | awk 'NR == 1 {print $2}')
+  case "$server" in *.hstgr.cloud) ;; *) return 0 ;; esac
+  name=$(printf '%s' "$1" | tr '_' '-' | sed 's/-*$//').$server
+  [ "$(getent ahostsv4 "$name" | awk 'NR == 1 {print $1}')" = "$ip" ] || return 0
+  printf '%s' "$name"
+}
+
+match_settings() {   # a Squeryl already here: only what this run names, and differs, is changed
+  dry || usermod -aG docker "$ACCOUNT"
+  version=$(setting PS_IMAGE_TAG) old=$(setting PS_PUBLIC_URL)
+  new=${SQUERYL_VERSION:-$version}
+  if [ "$new" != "$version" ]; then
+    # Someone may run the command they first installed with, long after an update. An older version can't read newer data.
+    ! older "$new" "$version" || fail "Squeryl $new is older than $version, which is here now, so nothing was changed.
+   To go back to the version before the last update: su - $ACCOUNT, then: cd $folder && ./squeryl rollback"
+  fi
+  address=$(plain "${SQUERYL_ADDRESS:-}")
+  # One that never had an address gets the ready-made one, as a new one would. After ./squeryl address --clear the setting is
+  # there but empty: someone took the address away, so it stays away.
+  if [ -z "$address" ] && ! grep -q '^PS_PUBLIC_URL=' "$folder/.env"; then address=$(ready_made_name "$(setting COMPOSE_PROJECT_NAME)"); fi
+  [ -z "$address" ] || [ "https://$address" != "$old" ] || address=""
+
+  if [ "$new" != "$version" ] || [ -n "$address" ]; then
+    [ -n "$(docker ps -q --filter "label=com.docker.compose.project=$(setting COMPOSE_PROJECT_NAME)" --filter label=com.docker.compose.service=web </dev/null)" ] ||
+      fail "Squeryl is not running, so nothing was changed. Start it first: su - $ACCOUNT, then: cd $folder && ./squeryl start"
+  fi
+
+  if dry; then
+    if [ "$new" = "$version" ]; then plan Squeryl "$version is already here, in $folder, nothing to do"
+    else plan Squeryl "would update from $version to $new, with a backup first, in $folder"
+    fi
+    if [ -n "$address" ]; then plan Address "would change from ${old:-none} to https://$address"; where_it_leads "$address"
+    elif [ -n "$old" ]; then plan Address "$old, nothing to do"
+    else plan Address "none, nothing to do"
+    fi
+    return
+  fi
+  [ "$new" = "$version" ] || squeryl update "$new"
+  if [ -n "$address" ]; then squeryl address "https://$address"
+  elif [ -z "$old" ]; then say "   It has no web address. To give it one, run this again with SQUERYL_ADDRESS=squeryl.example.com before sh."
+  fi
+}
+
+older() {   # older ONE TWO: was version ONE made before TWO? Yes only when both are on this server to compare
+  one=$(made "$1") two=$(made "$2")
+  [ -n "$one" ] && [ -n "$two" ] && [ "$one" != "$two" ] && [ "$(printf '%s\n%s\n' "$one" "$two" | sort | head -n 1)" = "$one" ]
+}
+made() { docker image inspect --format '{{.Created}}' "ghcr.io/localseoguide/squeryl-tracker:$1" 2>/dev/null </dev/null || true; }
+
+setting() { sed -n "s/^$1=//p" "$folder/.env" | head -n 1; }
+squeryl() { as_account sh -c 'cd "$1" && shift && exec ./squeryl "$@"' sh "$folder" "$@" </dev/null; }
 
 as_account() { runuser -u "$ACCOUNT" -- env HOME="$home" USER="$ACCOUNT" LOGNAME="$ACCOUNT" "$@"; }
 
@@ -297,6 +486,53 @@ next_time() {
   say "To look after Squeryl later, sign in to this server and run these two first:"
   say "  su - $ACCOUNT"
   say "  cd $folder"
+}
+
+# --- what is here ---------------------------------------------------------------------------------------------------------
+
+show_status() {   # it only looks: no container is started, and nothing is written
+  if ! docker_installed; then plan Docker "not installed, so there is no Squeryl here"; return; fi
+  if ! docker_up; then plan Docker "installed, but not running, so what is here can't be listed"; return; fi
+  plan Docker "$(docker_version), running"
+  traefik=$(traefik_running)
+  if [ -n "$traefik" ]; then
+    case "$(traefik_settings)" in
+      current) whose="with this script's settings" ;;
+      older) whose="with settings from an earlier server.sh, which the next run brings up to date" ;;
+      edited) whose="with settings changed by hand in $TRAEFIK_DIR" ;;
+      *) whose="not set up by this script" ;;
+    esac
+    plan Traefik "${traefik##*:}, running, $whose"
+  elif in_use 443 || in_use 80; then plan Traefik "not here, and something else holds port 80 or 443"
+  else plan Traefik "not running"
+  fi
+
+  rows=$(installations)
+  if [ -z "$rows" ]; then plan Squeryl "none here"; return; fi
+  plan Squeryl "$(printf '%s\n' "$rows" | wc -l | tr -d ' ') here"
+  say ""
+  printf 'SQUERYL_ACCOUNT|SQUERYL_PROJECT|SQUERYL_VERSION|SQUERYL_ADDRESS|SQUERYL_DIR\n%s\n' "$rows" | cut -d '|' -f 1-5 | columns
+  printf '%s\n' "$rows" | awk -F '|' '$6 != "running" {if (!n++) print ""; print "  " $2 " is not running."}'
+  say ""
+  say "For more info:"
+  say ""
+  printf '%s\n' "$rows" | awk -F '|' '{print "cd " $5 "|&& ./squeryl status"}' | columns 1
+}
+
+installations() {   # one line for each Squeryl here: account|project|version|address|folder|state
+  docker ps -a --filter label=com.docker.compose.service=web --format \
+    '{{.Label "com.docker.compose.project"}}|{{.Label "com.docker.compose.project.working_dir"}}|{{.State}}|{{.Image}}' </dev/null |
+    sort -t '|' -k 1,1 | while IFS='|' read -r project folder state image; do
+      case "$image" in */squeryl-tracker:*) ;; *) [ -f "$folder/squeryl" ] || continue ;; esac
+      [ -f "$folder/.env" ] || continue
+      address=$(setting PS_PUBLIC_URL)
+      printf '%s|%s|%s|%s|%s|%s\n' "$(stat -c %U "$folder")" "$project" "$(setting PS_IMAGE_TAG)" "${address:-none}" "$folder" "$state"
+    done
+}
+
+columns() {   # columns [GAP]: lines divided by |, lined up
+  awk -F '|' -v gap="${1:-2}" '{for (i = 1; i <= NF; i++) {cell[NR, i] = $i; if (length($i) > wide[i]) wide[i] = length($i)}; cells = NF}
+    END {for (n = 1; n <= NR; n++) {line = " "; for (i = 1; i <= cells; i++) line = line sprintf("%*s%-*s", i == 1 ? 1 : gap, "", i == cells ? 0 : wide[i], cell[n, i]); print line}}'
 }
 
 main "$@"

@@ -17,6 +17,10 @@ installs: fixes to the installer belong there, not here. A change to one starter
   certificate resolver `letsencrypt`, and nothing being served without the label `traefik.enable=true`. It must stay safe to
   run twice, never replace a Traefik that works, and finish by itself when there is no terminal, because hosting providers
   run it unattended as a new server is made.
+- **`--status` and `--dry-run` change nothing, ever:** no container, file, account or setting, and Docker isn't started. In
+  `install.sh` and `install.ps1` a dry run goes through the same checks as a real one and stops at the license key; in
+  `server.sh` each step's "would" sits beside what it would do. A new step needs one too. The tracker's
+  `install/rehearse-server.sh` compares the whole machine before and after.
 - **Each script answers `--help`** before it checks anything, with every setting it reads, its default, and commands to copy. A setting
   added, changed or removed changes that help too: the pull request's check fails on one it does not name. Examples use made-up
   names (`example.com`, `1.2.3`).

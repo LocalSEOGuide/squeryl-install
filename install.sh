@@ -23,6 +23,12 @@ HOW TO RUN IT
 
   Or download install.sh, read it, and run:  sh install.sh
 
+OPTIONS
+  --status                  Show what is on this computer: Docker and every Squeryl. It changes nothing.
+  --dry-run                 Show what this command would do, with the settings you give it, and change nothing. It fails if
+                            the real one would refuse.
+  -h, --help                Show this help.
+
 SETTINGS
   Put any of these before sh. All are optional.
 
@@ -43,6 +49,12 @@ SETTINGS
                             [Default: https://license.squeryl-ai.cloud/squeryl]
 
 EXAMPLES
+  What is on this computer:
+    curl -fsSL https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.sh | sh -s -- --status
+
+  What an install would do, without doing it:
+    curl -fsSL https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.sh | sh -s -- --dry-run
+
   In a folder of your choice:
     curl -fsSL https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.sh |
       SQUERYL_DIR="$HOME/Documents/Squeryl" sh
@@ -62,11 +74,15 @@ More: https://github.com/LocalSEOGuide/squeryl-install
 EOF
 }
 
-case "${1:-}" in
-  "") ;;
-  -h | --help | help) show_help; exit 0 ;;
-  *) printf '❌ install.sh does not understand %s. To see what it can do: sh install.sh --help\n' "$1" >&2; exit 1 ;;
-esac
+dry_run="" status=""
+for option in "$@"; do
+  case "$option" in
+    --status) status=1 ;;
+    --dry-run) dry_run=1 ;;
+    -h | --help | help) show_help; exit 0 ;;
+    *) printf '❌ install.sh does not understand %s. To see what it can do: sh install.sh --help\n' "$option" >&2; exit 1 ;;
+  esac
+done
 
 RELEASE=""   # the current release, such as 0.1.0: set here each time one is published. Empty means none yet.
 VERSION=${SQUERYL_VERSION:-$RELEASE}
@@ -91,6 +107,46 @@ registry_of() {   # the name a Docker login file uses for the registry in this i
   esac
 }
 
+plan() { printf '%-9s %s\n' "$1" "$2"; }   # a line of --status or --dry-run
+
+columns() {   # columns [GAP]: lines divided by |, lined up
+  awk -F '|' -v gap="${1:-2}" '{for (i = 1; i <= NF; i++) {cell[NR, i] = $i; if (length($i) > wide[i]) wide[i] = length($i)}; cells = NF}
+    END {for (n = 1; n <= NR; n++) {line = " "; for (i = 1; i <= cells; i++) line = line sprintf("%*s%-*s", i == 1 ? 1 : gap, "", i == cells ? 0 : wide[i], cell[n, i]); print line}}'
+}
+
+installations() {   # one line for each Squeryl on this computer: project|version|address|folder|state
+  docker ps -a --filter label=com.docker.compose.service=web --format \
+    '{{.Label "com.docker.compose.project"}}|{{.Label "com.docker.compose.project.working_dir"}}|{{.State}}|{{.Image}}' </dev/null |
+    sort -t '|' -k 1,1 | while IFS='|' read -r project folder state image; do
+      case "$image" in */squeryl-tracker:*) version=${image##*:} ;; *) version="" ;; esac
+      [ -n "$version" ] || [ -f "$folder/squeryl" ] || continue
+      address="can't be read by $(id -un)"   # its .env is its owner's alone
+      if [ -r "$folder/.env" ]; then
+        version=$(sed -n 's/^PS_IMAGE_TAG=//p' "$folder/.env")
+        address=$(sed -n 's/^PS_PUBLIC_URL=//p' "$folder/.env")
+        [ -n "$address" ] || address=http://localhost:$(sed -n 's/^PS_PORT=//p' "$folder/.env")
+      fi
+      printf '%s|%s|%s|%s|%s\n' "$project" "$version" "$address" "$folder" "$state"
+    done
+}
+
+if [ -n "$status" ]; then   # it only looks: Docker is not started, and nothing is written
+  command -v docker >/dev/null 2>&1 || { plan Docker "not installed, so there is no Squeryl here"; exit 0; }
+  docker info >/dev/null 2>&1 </dev/null || { plan Docker "not running, or not yours to use, so what is here can't be listed"; exit 0; }
+  plan Docker "$(docker version --format '{{.Server.Version}}' </dev/null), running"
+  rows=$(installations)
+  [ -n "$rows" ] || { plan Squeryl "none here"; exit 0; }
+  plan Squeryl "$(printf '%s\n' "$rows" | wc -l | tr -d ' ') here"
+  say ""
+  printf 'SQUERYL_PROJECT|SQUERYL_VERSION|ADDRESS|SQUERYL_DIR\n%s\n' "$rows" | cut -d '|' -f 1-4 | columns
+  printf '%s\n' "$rows" | awk -F '|' '$5 != "running" {if (!n++) print ""; print "  " $1 " is not running."}'
+  say ""
+  say "For more info:"
+  say ""
+  printf '%s\n' "$rows" | awk -F '|' '{f = $4; if (f ~ / /) f = "\"" f "\""; print "cd " f "|&& ./squeryl status"}' | columns 1
+  exit 0
+fi
+
 # Before anything else, and before asking for a key: until the first release, there is nothing to install.
 if [ -z "$VERSION" ]; then
   say "Squeryl isn't ready to install yet, so nothing was changed on this computer."
@@ -114,6 +170,10 @@ esac
 command -v docker >/dev/null 2>&1 || fail "$DOCKER is not installed. $GET_DOCKER"
 if ! problem=$(docker info 2>&1 >/dev/null </dev/null); then
   if [ "$(uname -s)" = Darwin ]; then
+    if [ -n "$dry_run" ]; then
+      plan Docker "not running. It would be started, and the rest can't be known until it is"
+      say ""; say "Nothing was changed."; exit 0
+    fi
     say "▶ Starting Docker Desktop…"
     open -a Docker 2>/dev/null || true
     tries=0
@@ -152,6 +212,20 @@ if [ -n "$(docker ps -aq --filter "label=com.docker.compose.project=$PROJECT" </
   other=$(docker ps -a --filter "label=com.docker.compose.project=$PROJECT" --format '{{.Label "com.docker.compose.project.working_dir"}}' </dev/null | grep -v '^$' | head -n 1)
   [ -z "$other" ] || fail "Squeryl is already installed on this computer, in $other, and one computer takes one installation. See how it is doing with: cd \"$other\" && ./squeryl status"
   fail "Squeryl is already installed on this computer, and one computer takes one installation. Run ./squeryl status in its folder to see how it is doing."
+fi
+
+if [ -n "$dry_run" ]; then   # everything above is what the real one checks too, and stops at
+  [ -n "${SQUERYL_SERVER:-}" ] || plan Docker "already here, nothing to do"
+  plan Squeryl "$VERSION would be installed in $DIR, as $PROJECT"
+  if docker image inspect "$IMAGE" >/dev/null 2>&1 </dev/null; then plan "" "It is already downloaded"
+  else plan "" "It would be downloaded first. Whether that works can't be known until then"
+  fi
+  if [ -z "${SQUERYL_LICENSE_KEY_FILE:-}" ]; then plan "" "It would ask for your license key, and check it"
+  elif [ -r "$SQUERYL_LICENSE_KEY_FILE" ]; then plan "" "It would check the license key in $SQUERYL_LICENSE_KEY_FILE"
+  else fail "Cannot read $SQUERYL_LICENSE_KEY_FILE."
+  fi
+  [ -n "${SQUERYL_SERVER:-}" ] || { say ""; say "Nothing was changed."; }
+  exit 0
 fi
 
 # This script may be arriving on stdin (curl | sh), so the key is asked for on the terminal itself.
@@ -210,7 +284,7 @@ for file in squeryl compose.yaml README.md; do
 done
 chmod +x squeryl
 
-say "▶ Squeryl's folder is $DIR"
+say "▶ Installing Squeryl $VERSION in $DIR"
 umask 077
 printf '%s\n' "$key" > .license-key
 result=0
