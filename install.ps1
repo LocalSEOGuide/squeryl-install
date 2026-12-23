@@ -8,7 +8,7 @@
 #
 #   irm https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.ps1 | iex
 #
-# The help below lists its settings, with examples. Save this file, then: .\install.ps1 --help
+# The help below lists its options and settings, with examples. Save this file, then: .\install.ps1 --help
 #
 # It runs inside your own PowerShell window, so it never closes it: when something is wrong it says so and stops. It is
 # written for Windows PowerShell 5.1, which every Windows 11 has, in plain ASCII, which that version reads safely.
@@ -45,6 +45,12 @@ HOW TO RUN IT
   Or download install.ps1, read it, and run:
   powershell -ExecutionPolicy Bypass -File .\install.ps1
 
+OPTIONS
+  --status                       Show what is on this computer: Docker and every Squeryl. It changes nothing.
+  --dry-run                      Show what this command would do, with the settings you give it, and change nothing. It
+                                 fails if the real one would refuse.
+  --help                         Show this help.
+
 SETTINGS
   Set any of these first, in the same PowerShell window. All are optional, and last until you close the window.
 
@@ -76,8 +82,8 @@ EXAMPLES
     $env:SQUERYL_LICENSE_KEY_FILE = "$HOME\squeryl-key.txt"
     irm https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.ps1 | iex
 
-  This help, without saving the file first:
-    & ([scriptblock]::Create((irm https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.ps1))) --help
+  An option, without saving the file first (--status, --dry-run or --help):
+    & ([scriptblock]::Create((irm https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.ps1))) --status
 
 AFTERWARDS
   cd ~\Squeryl; ./squeryl help     (or the folder you chose)
@@ -97,6 +103,48 @@ More: https://github.com/LocalSEOGuide/squeryl-install
     if ($null -eq $f -or $null -eq $f.Value) { return '' }
     return [string]$f.Value
   }
+  function Plan([string]$What, [string]$Text) { Say ('{0,-9} {1}' -f $What, $Text) }   # a line of --status or --dry-run
+  function Env-Value([string]$File, [string]$Name) {
+    foreach ($line in [IO.File]::ReadAllLines($File)) { if ($line.StartsWith("$Name=")) { return $line.Substring($Name.Length + 1) } }
+    return ''
+  }
+  function Find-Docker {   # Docker Desktop's own folder, for a window opened before it was installed
+    if ($OnWindows) {
+      $bin = Join-Path $env:ProgramFiles 'Docker\Docker\resources\bin'
+      if (-not (Get-Command docker -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath $bin)) { $env:PATH = $env:PATH + ';' + $bin }
+    }
+    return [bool](Get-Command docker -ErrorAction SilentlyContinue)
+  }
+  function Show-Status {   # it only looks: Docker is not started, and nothing is written
+    if (-not (Find-Docker)) { Plan 'Docker' 'not installed, so there is no Squeryl here'; return }
+    Docker-Quiet info | Out-Null
+    if ($LASTEXITCODE -ne 0) { Plan 'Docker' "not running, so what is here can't be listed"; return }
+    Plan 'Docker' (((Docker-Quiet version --format '{{.Server.Version}}') -join '') + ', running')
+    $rows = @()
+    foreach ($id in @(Docker-Quiet ps -aq --filter 'label=com.docker.compose.service=web')) {
+      if (-not $id) { continue }
+      $c = @((Docker-Quiet inspect $id) -join "`n" | ConvertFrom-Json)[0]
+      $folder = Field $c.Config.Labels 'com.docker.compose.project.working_dir'
+      if (-not $folder -or -not (Test-Path -LiteralPath (Join-Path $folder '.env'))) { continue }
+      if ($c.Config.Image -notmatch '/squeryl-tracker:' -and -not (Test-Path -LiteralPath (Join-Path $folder 'squeryl.cmd'))) { continue }
+      $file = Join-Path $folder '.env'
+      $rows += , @((Field $c.Config.Labels 'com.docker.compose.project'), (Env-Value $file 'PS_IMAGE_TAG'), ('http://localhost:' + (Env-Value $file 'PS_PORT')), $folder, $c.State.Status)
+    }
+    if (-not $rows.Count) { Plan 'Squeryl' 'none here'; return }
+    $rows = @($rows | Sort-Object { $_[0] })
+    Plan 'Squeryl' "$($rows.Count) here"
+    Say ''
+    $lines = @(, @('SQUERYL_PROJECT', 'SQUERYL_VERSION', 'ADDRESS', 'SQUERYL_DIR')) + $rows
+    $wide = foreach ($i in 0..2) { ($lines | ForEach-Object { $_[$i].Length } | Measure-Object -Maximum).Maximum }
+    foreach ($l in $lines) { Say ('  ' + $l[0].PadRight($wide[0]) + '  ' + $l[1].PadRight($wide[1]) + '  ' + $l[2].PadRight($wide[2]) + '  ' + $l[3]) }
+    $stopped = @($rows | Where-Object { $_[4] -ne 'running' })
+    if ($stopped.Count) { Say '' }
+    foreach ($r in $stopped) { Say "  $($r[0]) is not running." }
+    Say ''
+    Say 'For more info:'
+    Say ''
+    foreach ($r in $rows) { Say "  cd `"$($r[3])`"; ./squeryl status" }
+  }
   function Registry-Of([string]$Address) {   # the name a Docker login file uses for the registry in this image address
     $first = $Address.Split('/')[0]
     if ($first -eq 'docker.io' -or $first -eq 'index.docker.io') { return 'https://index.docker.io/v1/' }
@@ -106,10 +154,15 @@ More: https://github.com/LocalSEOGuide/squeryl-install
 
   $pushed = $false
   try {
-    if ($args.Count -gt 0) {
-      if (@('-h', '-help', '--help', 'help') -contains $args[0]) { Show-Help; $global:LASTEXITCODE = 0; return }
-      Fail "install.ps1 does not understand $($args[0]). To see what it can do: .\install.ps1 --help"
+    $dryRun = $false
+    $status = $false
+    foreach ($option in $args) {
+      if (@('-h', '-help', '--help', 'help') -contains $option) { Show-Help; $global:LASTEXITCODE = 0; return }
+      elseif ($option -eq '--status') { $status = $true }
+      elseif ($option -eq '--dry-run') { $dryRun = $true }
+      else { Fail "install.ps1 does not understand $option. To see what it can do: .\install.ps1 --help" }
     }
+    if ($status) { Show-Status; $global:LASTEXITCODE = 0; return }
     # Before anything else, and before asking for a key: until the first release, there is nothing to install.
     if (-not $Version) {
       Say "Squeryl isn't ready to install yet, so nothing was changed on this computer."
@@ -123,15 +176,18 @@ More: https://github.com/LocalSEOGuide/squeryl-install
     }
 
     # Windows uses Docker Desktop, which runs Squeryl's Linux image in a small Linux of its own.
-    if ($OnWindows) {
-      $bin = Join-Path $env:ProgramFiles 'Docker\Docker\resources\bin'   # for a window opened before Docker Desktop was installed
-      if (-not (Get-Command docker -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath $bin)) { $env:PATH = $env:PATH + ';' + $bin }
-    }
-    if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
+    if (-not (Find-Docker)) {
       Fail 'Docker Desktop is not installed. Get it from https://www.docker.com/products/docker-desktop/, open it once, then run this again.'
     }
     Docker-Quiet info | Out-Null
     if ($LASTEXITCODE -ne 0) {
+      if ($dryRun) {
+        Plan 'Docker' "not running. It would be started, and the rest can't be known until it is"
+        Say ''
+        Say 'Nothing was changed.'
+        $global:LASTEXITCODE = 0
+        return
+      }
       Say "$Arrow Starting Docker Desktop$Dots"
       if ($OnWindows) {
         $app = Join-Path $env:ProgramFiles 'Docker\Docker\Docker Desktop.exe'
@@ -165,6 +221,21 @@ More: https://github.com/LocalSEOGuide/squeryl-install
       if ($ids.Count -and $ids[0]) { try { $other = [string](((Docker-Quiet inspect $ids[0]) -join "`n" | ConvertFrom-Json)[0].Config.Labels.'com.docker.compose.project.working_dir') } catch { } }
       if ($other) { Fail "Squeryl is already installed on this computer, in $other, and one computer takes one installation. See how it is doing with: cd `"$other`"; ./squeryl status" }
       Fail 'Squeryl is already installed on this computer, and one computer takes one installation. Run ./squeryl status in its folder to see how it is doing.'
+    }
+
+    if ($dryRun) {   # everything above is what the real one checks too, and stops at
+      Plan 'Docker' 'already here, nothing to do'
+      Plan 'Squeryl' "$Version would be installed in $Dir, as $Project"
+      Docker-Quiet image inspect $Image | Out-Null
+      if ($LASTEXITCODE -eq 0) { Plan '' 'It is already downloaded' }
+      else { Plan '' "It would be downloaded first. Whether that works can't be known until then" }
+      if (-not $env:SQUERYL_LICENSE_KEY_FILE) { Plan '' 'It would ask for your license key, and check it' }
+      elseif (Test-Path -LiteralPath $env:SQUERYL_LICENSE_KEY_FILE -PathType Leaf) { Plan '' "It would check the license key in $env:SQUERYL_LICENSE_KEY_FILE" }
+      else { Fail "Cannot read $env:SQUERYL_LICENSE_KEY_FILE." }
+      Say ''
+      Say 'Nothing was changed.'
+      $global:LASTEXITCODE = 0
+      return
     }
 
     if ($env:SQUERYL_LICENSE_KEY_FILE) {
@@ -242,7 +313,7 @@ More: https://github.com/LocalSEOGuide/squeryl-install
     }
     if (-not $copied) { Fail "Squeryl $Version does not carry its Windows installer, so nothing was installed." }
 
-    Say "$Arrow Squeryl's folder is $Dir"
+    Say "$Arrow Installing Squeryl $Version in $Dir"
     $keyFile = Join-Path $Dir '.license-key'
     [IO.File]::WriteAllText($keyFile, "$key`n", $Utf8)
     # The installer runs as a program of its own, in the PowerShell this is, past Windows' policy on running scripts.

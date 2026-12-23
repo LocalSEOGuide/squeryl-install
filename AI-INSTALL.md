@@ -58,7 +58,7 @@ terminal of its own, and leave it open while they use the link. Tell them what t
 6. Their first Brand, the name they want tracked, with its first Campaign.
 
 ## 5. See it through
-Everything lives in the folder the installer named ("Squeryl's folder is …"): `~/Squeryl`, unless they chose another.
+Everything lives in the folder the installer named ("Installing Squeryl … in …"): `~/Squeryl`, unless they chose another.
 When they say they have gone through setup, run this, with that folder in place of `~/Squeryl`:
 
 ```sh
