@@ -52,7 +52,7 @@ jobs:
       - name: The help gives every setting each script reads, and its default
         shell: bash
         run: |
-          for f in install.sh server.sh install.ps1; do
+          for f in install.sh server.sh hostinger.sh install.ps1; do
             # Two are not for people: one passes between our own scripts, the other is for the rehearsal.
             for name in $(grep -v '^ *#' "$f" | grep -oE 'SQUERYL_[A-Z_]+' | sort -u | grep -v -e SQUERYL_SERVER -e SQUERYL_PS_ON_UNIX); do
               # Its entry, up to the next setting or blank line, has to say what it is without one too.
@@ -62,7 +62,7 @@ jobs:
             done
           done
           # Git may have given these Windows line endings here, which sh can't read.
-          for f in install.sh server.sh; do tr -d '\r' < "$f" | sh -s -- --help | grep -q '^EXAMPLES'; done
+          for f in install.sh server.sh hostinger.sh; do tr -d '\r' < "$f" | sh -s -- --help | grep -q '^EXAMPLES'; done
       - name: This runner's Docker is running, with its Windows containers
         shell: powershell
         # The runner's Docker service is not always up when a job starts, and a check that the installer stops at
