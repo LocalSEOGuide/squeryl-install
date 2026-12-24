@@ -5,7 +5,8 @@ to use it. Your license key came by email, and installing sends a code to that s
 
 - [Install](#install): [on a Mac](#on-a-mac) · [with an AI assistant](#with-an-ai-assistant) ·
   [on Linux](#on-linux) · [on Windows 11](#on-windows-11) ·
-  [for a team, on a server](#for-a-whole-team-on-a-server)
+  [on a Hostinger server](#on-a-hostinger-server) ·
+  [on another server](#on-another-server)
 - [Update](#update)
 - [Uninstall](#uninstall)
 - [Need help?](#need-help)
@@ -67,8 +68,8 @@ Squeryl answers only on the computer it is installed on, at `http://localhost`. 
 installer prints one more command to run on your own computer, which opens a private tunnel to it, so the link works
 in your own browser. Squeryl keeps collecting while the server and Docker run; it does not need the tunnel for that.
 
-To give an installation on a server its own web address, or put it behind a proxy you already run, see "A web address for a
-team" in the `README.md` in your Squeryl folder. The same guide says how to run more than one
+To give an installation on a server its own web address, or put it behind a proxy you already run, see "A web address on a
+server" in the `README.md` in your Squeryl folder. The same guide says how to run more than one
 installation on a server, each with its own folder (`SQUERYL_DIR`) and name (`SQUERYL_PROJECT`), under "More than one
 installation on a server".
 
@@ -97,10 +98,52 @@ This puts everything in a `Squeryl` folder in your user folder, with the guide i
 script first? [install.ps1](install.ps1) is short. To put it in another folder, run
 `$env:SQUERYL_DIR = 'C:\Path\To\Squeryl'` first, with the folder you want; every command below then runs there.
 
-### For a whole team on a server
-This puts Squeryl on a server of its own, at an `https://` address that your whole team opens. You need a server running
-Ubuntu and a license for several people. On a Hostinger server you need no domain name. On any other, first point one at the
-server ([below](#an-address-of-your-own)).
+### On a Hostinger server
+On a remote server, Squeryl runs day and night without your own computer, at an `https://` address you open from anywhere. One
+command on your Mac or Linux computer sets up the server and installs Squeryl on it. Any Squeryl license works, for one
+person or for several, and you need no domain name.
+
+1. Buy a [VPS from Hostinger](https://www.hostinger.com/vps-hosting). Leave out what to install. After you pay, Hostinger asks
+   again, on a page called **Choose what to install**: close it.
+2. Open **Terminal** and run:
+
+   ```sh
+   curl -fsSL \
+     https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/hostinger.sh |
+     sh
+   ```
+
+   If you were given a private version of Squeryl to install, put `SQUERYL_VERSION=<private-image-tag>` before `sh`, with the
+   version you were given in place of `<private-image-tag>`.
+3. Your browser opens at Hostinger. Sign in and press **Allow**.
+4. Answer its questions: which server, where it should be, the account and folder for Squeryl, its web address, and your
+   license key. All but the place and the key have an answer ready: press Return to take it.
+5. After about 10 minutes it prints a link. Open it to finish setup.
+
+**Your own domain:** type it when asked for the web address. If Hostinger looks after that domain's DNS, the script adds the record.
+If another company does, it shows you the record to add, and waits.
+
+**What you have:** end the command with `sh -s -- --status` in place of `sh`. It lists your servers and every Squeryl on them, with
+its web address. To look inside a server it puts an SSH key there for a moment, and changes nothing else.
+
+- **For one server,** put `SQUERYL_VPS=<server>` before `sh`, with its name, such as `srv1234567`, in place of `<server>`.
+- **For a program to read,** add `--format=json`. It prints nothing but the JSON, which also has every domain's DNS records.
+
+**Running it again is safe,** also after it stopped halfway: it adds what is missing. It is also how you put a second Squeryl on
+the server.
+
+**What it may do.** Hostinger's approval covers your whole account, so the script keeps a short list of what it asks for.
+Buying, reinstalling and deleting a server are not on it. It uses an SSH key made for that one run, takes it off the server
+when it ends, and signs out. Prefer to read it first? See [hostinger.sh](hostinger.sh), or end the command with
+`sh -s -- --help` in place of `sh` for every setting.
+
+The server's root password is one nobody has seen. To sign in to the server yourself later, set your own first, at Hostinger:
+**VPS → Manage → Settings → Main settings → Change Root Password**.
+
+### On another server
+This is for a server from any provider, or for doing it by hand on Hostinger's. You need a server running Ubuntu, and any
+Squeryl license, for one person or for several. On a Hostinger server you need no domain name. On any other, first point one at
+the server ([below](#an-address-of-your-own)).
 
 1. Sign in to the server as `root`, with SSH or your provider's browser terminal, and run:
 
@@ -125,7 +168,8 @@ server:
 
 1. Where you manage your domain's DNS, add an **A record** for the name you want, such as `squeryl`, with the server's IP
    address.
-2. Put `SQUERYL_ADDRESS=squeryl.example.com` before `sh`, with your name. If Squeryl is already there, running the command
+2. Put `SQUERYL_ADDRESS=<your-address>` before `sh`, with the whole name, such as `squeryl.example.com`, in place of
+   `<your-address>`. If Squeryl is already there, running the command
    again this way changes its address.
 
 #### Look first

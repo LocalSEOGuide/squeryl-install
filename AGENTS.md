@@ -17,7 +17,14 @@ installs: fixes to the installer belong there, not here. A change to one starter
   certificate resolver `letsencrypt`, and nothing being served without the label `traefik.enable=true`. It must stay safe to
   run twice, never replace a Traefik that works, and finish by itself when there is no terminal, because hosting providers
   run it unattended as a new server is made.
-- **`--status` and `--dry-run` change nothing, ever:** no container, file, account or setting, and Docker isn't started. In
+- **`hostinger.sh` runs on the customer's own computer,** signs in to Hostinger through their browser, sets up a new server
+  and runs `server.sh` on it. The sign-in covers their whole account, so every call goes through `allowed`: a call added there is a
+  decision, and buying, reinstalling or deleting never goes in. What a server needs belongs in `server.sh`, not here. It uses
+  only what a Mac has, whose `awk` and `sed` are stricter than Linux's. It must leave nothing behind however it ends: no SSH key,
+  no file, no sign-in. The tracker's `install/rehearse-hostinger.sh` runs it against a stand-in for Hostinger.
+- **`hostinger.sh --status` puts an SSH key on each server for a moment,** the only way to see inside, and changes nothing else.
+  With `--format=json` it prints only the JSON. A key in that JSON is a promise to whoever reads it: add, but don't rename.
+- **In the other scripts, `--status` and `--dry-run` change nothing, ever:** no container, file, account or setting, and Docker isn't started. In
   `install.sh` and `install.ps1` a dry run goes through the same checks as a real one and stops at the license key; in
   `server.sh` each step's "would" sits beside what it would do. A new step needs one too. The tracker's
   `install/rehearse-server.sh` compares the whole machine before and after.

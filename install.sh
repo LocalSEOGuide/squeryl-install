@@ -16,7 +16,7 @@ show_help() {
 Installs Squeryl on this computer, a Mac or Linux.
 
 It needs Docker (Docker Desktop on a Mac) and your license key. Run it as yourself, not as root.
-For a team on a server, with a web address of its own, use server.sh instead: sh server.sh --help
+For a server, with a web address of its own, use server.sh instead: sh server.sh --help
 
 HOW TO RUN IT
   curl -fsSL https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.sh | sh

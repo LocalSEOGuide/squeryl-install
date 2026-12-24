@@ -66,8 +66,7 @@ SETTINGS
   SQUERYL_VERSION           The version to install. Usually the current release. On a Squeryl already here, the newer
                             version to update it to.
                             [Default: the current release. A Squeryl already here stays on its version]
-  SQUERYL_LICENSE_KEY_FILE  A file holding your license key, instead of being asked for it. The account must be able to
-                            read it.
+  SQUERYL_LICENSE_KEY_FILE  A file holding your license key, instead of being asked for it. It can be root's alone.
                             [Default: none, so it asks you]
 
   For testing:
@@ -99,14 +98,14 @@ EXAMPLES
 
   A second Squeryl, under an account of its own:
     curl -fsSL https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/server.sh |
-      SQUERYL_ACCOUNT=team2 sh
+      SQUERYL_ACCOUNT=squeryl2 sh
 
   A second Squeryl, under the same account, in another folder:
     curl -fsSL https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/server.sh |
       SQUERYL_DIR=/home/squeryl/squeryl-2 SQUERYL_PROJECT=squeryl-2 sh
 
   From your own computer, with copies of server.sh and install.sh in /srv/squeryl on the server, and every choice made:
-    ssh -t root@server.example.com 'cd /srv/squeryl && SQUERYL_ACCOUNT=squeryl SQUERYL_DIR=/home/squeryl/squeryl-2 SQUERYL_PROJECT=squeryl-2 SQUERYL_ADDRESS=team2.example.com SQUERYL_VERSION=1.2.3 SQUERYL_STARTER_URL=file:///srv/squeryl/install.sh sh server.sh'
+    ssh -t root@server.example.com 'cd /srv/squeryl && SQUERYL_ACCOUNT=squeryl SQUERYL_DIR=/home/squeryl/squeryl-2 SQUERYL_PROJECT=squeryl-2 SQUERYL_ADDRESS=squeryl-2.example.com SQUERYL_VERSION=1.2.3 SQUERYL_STARTER_URL=file:///srv/squeryl/install.sh sh server.sh'
 
 AFTERWARDS
   su - squeryl                       (or the account you chose)
@@ -353,8 +352,12 @@ install_squeryl() {
     cd "$home"
     say "✅ Squeryl $(setting PS_IMAGE_TAG) is already here, in $folder"
     match_settings
-    squeryl status || true
+    said=$(squeryl status) || true
+    say "$said"
+    # Someone who never finished setup needs the link itself, not a command to type on the server.
+    case "$said" in *"./squeryl setup-link"*) say ""; squeryl setup-link || true ;; esac
     next_time
+    address_works
     return
   fi
   if [ -z "${SQUERYL_LICENSE_KEY_FILE:-}" ] && ! ( : < /dev/tty ) 2>/dev/null; then
@@ -369,7 +372,8 @@ install_squeryl() {
     address=$(ready_made_name "$project")
     [ -z "$address" ] || ready_made=1
   fi
-  starter=$(mktemp)
+  starter=$(mktemp) copy=""
+  trap 'rm -f "$starter" ${copy:+"$copy"}' EXIT   # also when the install stops halfway
   if dry; then plan_install; rm -f "$starter"; return; fi
 
   if [ -z "$home" ]; then
@@ -388,10 +392,32 @@ install_squeryl() {
   [ -z "$ready_made" ] || say "▶ Its web address will be https://$address, from the name Hostinger gives this server"
   get_starter
   # Docker knows each installation by a project name. The account's name serves, so two accounts never share one.
-  as_account env SQUERYL_SERVER=1 SQUERYL_PROJECT="$project" SQUERYL_ADDRESS="$address" sh < "$starter"
+  key=${SQUERYL_LICENSE_KEY_FILE:-}
+  if [ -n "$key" ]; then   # the account may be a minute old, so it can't have been given the file: it gets a copy for this one install
+    [ -r "$key" ] || fail "Cannot read $key."
+    copy=$(mktemp)
+    cat "$key" > "$copy"; chown "$ACCOUNT" "$copy"
+    key=$copy
+  fi
+  as_account env SQUERYL_SERVER=1 SQUERYL_PROJECT="$project" SQUERYL_ADDRESS="$address" SQUERYL_LICENSE_KEY_FILE="$key" sh < "$starter"
   rm -f "$starter"
   next_time
   [ -z "$ready_made" ] || say "To use a domain of your own instead, point it at this server, then: ./squeryl address https://squeryl.example.com"
+  address_works "$address"
+}
+
+address_works() {   # address_works [WANTED]: the last thing said, because an address without its certificate is easily missed above
+  # A Squeryl behind a proxy of its owner's, or with no address, has nothing to check here.
+  if [ "$(setting PS_TRAEFIK)" = true ]; then
+    ! squeryl address >/dev/null 2>&1 || return 0
+    wanted=$(plain "$(setting PS_PUBLIC_URL)")
+  else
+    wanted=$(plain "${1:-}")
+    [ -n "$wanted" ] && [ -z "$(setting PS_PUBLIC_URL)" ] || return 0
+  fi
+  say ""
+  fail "Squeryl is installed, but https://$wanted does not work yet. The lines above say why.
+   Wait a few minutes, then run the same command again. It keeps everything, and only tries the address again."
 }
 
 get_starter() {
@@ -449,6 +475,10 @@ match_settings() {   # a Squeryl already here: only what this run names, and dif
   if [ -z "$address" ] && ! grep -q '^PS_PUBLIC_URL=' "$folder/.env"; then address=$(ready_made_name "$(setting COMPOSE_PROJECT_NAME)"); fi
   [ -z "$address" ] || [ "https://$address" != "$old" ] || address=""
 
+  # An address whose certificate never came: running this again is how to ask for it again, so that is not "nothing to do".
+  again=""
+  if [ -z "$address" ] && [ -n "$old" ] && [ "$(setting PS_TRAEFIK)" = true ] && ! squeryl address >/dev/null 2>&1; then again=1; fi
+
   if [ "$new" != "$version" ] || [ -n "$address" ]; then
     [ -n "$(docker ps -q --filter "label=com.docker.compose.project=$(setting COMPOSE_PROJECT_NAME)" --filter label=com.docker.compose.service=web </dev/null)" ] ||
       fail "Squeryl is not running, so nothing was changed. Start it first: su - $ACCOUNT, then: cd $folder && ./squeryl start"
@@ -459,13 +489,17 @@ match_settings() {   # a Squeryl already here: only what this run names, and dif
     else plan Squeryl "would update from $version to $new, with a backup first, in $folder"
     fi
     if [ -n "$address" ]; then plan Address "would change from ${old:-none} to https://$address"; where_it_leads "$address"
+    elif [ -n "$again" ]; then plan Address "$old does not work yet, so it would be tried again"
     elif [ -n "$old" ]; then plan Address "$old, nothing to do"
     else plan Address "none, nothing to do"
     fi
     return
   fi
   [ "$new" = "$version" ] || squeryl update "$new"
-  if [ -n "$address" ]; then squeryl address "https://$address"
+  if [ -n "$address" ]; then squeryl address "https://$address" || [ "$(setting PS_PUBLIC_URL)" = "https://$address" ]
+  elif [ -n "$again" ]; then
+    say "▶ $old does not work yet. Trying again"
+    squeryl address "$old" || true   # address_works has the last word
   elif [ -z "$old" ]; then say "   It has no web address. To give it one, run this again with SQUERYL_ADDRESS=squeryl.example.com before sh."
   fi
 }
@@ -535,4 +569,4 @@ columns() {   # columns [GAP]: lines divided by |, lined up
     END {for (n = 1; n <= NR; n++) {line = " "; for (i = 1; i <= cells; i++) line = line sprintf("%*s%-*s", i == 1 ? 1 : gap, "", i == cells ? 0 : wide[i], cell[n, i]); print line}}'
 }
 
-main "$@"
+main "$@"; exit   # on one line: sh reads a script as it runs, so nothing after this is ever read, even if the file changes
