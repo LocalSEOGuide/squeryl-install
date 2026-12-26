@@ -65,7 +65,8 @@ SETTINGS
                             [Default: none, so it asks, and offers Squeryl in the account's home folder]
   SQUERYL_PROJECT           Its name in Docker, and the start of its ready-made address. Usually the account's name.
                             [Default: the account's name, with a number after it for a second one]
-  SQUERYL_VERSION           The version to install, or to update a Squeryl already there to.
+  SQUERYL_VERSION           The version to install, or to update a Squeryl already there to. The current release is the one
+                            install.sh names. getVersionId.sh prints it, or the version another Squeryl runs.
                             [Default: the current release. A Squeryl already there stays on its version]
   SQUERYL_SIGN_IN_WAIT      How many seconds to wait for you to approve the sign-in.
                             [Default: 300]

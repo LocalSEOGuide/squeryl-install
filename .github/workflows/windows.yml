@@ -22,9 +22,11 @@ jobs:
         run: |
           if ($PSVersionTable.PSEdition -ne 'Desktop') { throw 'not Windows PowerShell' }
           $e = $null
-          [void][Management.Automation.Language.Parser]::ParseFile("$PWD\install.ps1", [ref]$null, [ref]$e)
-          if ($e) { $e | ForEach-Object { $_.ToString() }; exit 1 }
-          if ([IO.File]::ReadAllBytes("$PWD\install.ps1") | Where-Object { $_ -ge 0x80 }) { throw 'install.ps1 has a byte beyond ASCII' }
+          foreach ($file in 'install.ps1', 'getVersionId.ps1') {
+            [void][Management.Automation.Language.Parser]::ParseFile("$PWD\$file", [ref]$null, [ref]$e)
+            if ($e) { $e | ForEach-Object { $_.ToString() }; exit 1 }
+            if ([IO.File]::ReadAllBytes("$PWD\$file") | Where-Object { $_ -ge 0x80 }) { throw "$file has a byte beyond ASCII" }
+          }
       - name: Both starters name the same release
         shell: powershell
         run: |
@@ -62,7 +64,42 @@ jobs:
             done
           done
           # Git may have given these Windows line endings here, which sh can't read.
-          for f in install.sh server.sh hostinger.sh; do tr -d '\r' < "$f" | sh -s -- --help | grep -q '^EXAMPLES'; done
+          for f in install.sh server.sh hostinger.sh getVersionId.sh; do tr -d '\r' < "$f" | sh -s -- --help | grep -q '^EXAMPLES'; done
+      - name: getVersionId prints a version, asked every way people ask, and refuses what is not one
+        shell: powershell
+        run: |
+          # A stand-in for a Squeryl, on this computer: its version at /healthz, and one that is no version at /bad's port.
+          $serve = {
+            param($port, $version)
+            $l = New-Object Net.HttpListener; $l.Prefixes.Add("http://localhost:$port/"); $l.Start()
+            while ($true) {
+              # Not GetContext, which nothing can interrupt: removing the job would then wait for ever.
+              $next = $l.GetContextAsync(); while (-not $next.Wait(200)) { }
+              $c = $next.Result; $b = [Text.Encoding]::UTF8.GetBytes('{"ok": true, "version": "' + $version + '"}')
+              $c.Response.ContentType = 'application/json'; $c.Response.OutputStream.Write($b, 0, $b.Length); $c.Response.Close()
+            }
+          }
+          $jobs = @((Start-Job $serve -ArgumentList 8411, '1.2.3'), (Start-Job $serve -ArgumentList 8412, '$(id)'))
+          $tries = 0
+          while ($true) {
+            try { [void](Invoke-RestMethod http://localhost:8411/healthz -TimeoutSec 5); [void](Invoke-RestMethod http://localhost:8412/healthz -TimeoutSec 5); break }
+            catch { $tries++; if ($tries -gt 30) { throw 'the stand-in did not start' }; Start-Sleep -Seconds 1 }
+          }
+          $ErrorActionPreference = 'Continue'
+          function Ask { (powershell -NoProfile -ExecutionPolicy Bypass -File getVersionId.ps1 @args 2>$null) -join '|' }
+          function Same($what, $got, $want) { if ($got -cne $want) { throw "${what}: got '$got', not '$want'" }; "ok: $what" }
+          # Run as a file, PowerShell cuts --url=http://NAME in two at the colon.
+          Same '--url=ADDRESS as a file' (Ask --url=http://localhost:8411) '1.2.3'
+          Same 'without http://' (Ask --url=localhost:8411) '1.2.3'
+          Same '--url ADDRESS' (Ask --url http://localhost:8411/brands/) '1.2.3'
+          Same 'JSON' (Ask --url=http://localhost:8411 --format=json) '{"version": "1.2.3", "url": "http://localhost:8411"}'
+          Same 'into a variable, without saving it' (& ([scriptblock]::Create((Get-Content -Raw getVersionId.ps1))) --url=http://localhost:8411) '1.2.3'
+          Same 'what is no version' (Ask --url=http://localhost:8412) ''
+          Same 'its exit code' $LASTEXITCODE 1
+          Same 'no option is the current release' (Ask) (Ask --latest)
+          if ((Ask --help) -notmatch 'EXAMPLES') { throw 'no help' }
+          $jobs | Remove-Job -Force
+          $global:LASTEXITCODE = 0
       - name: This runner's Docker is running, with its Windows containers
         shell: powershell
         # The runner's Docker service is not always up when a job starts, and a check that the installer stops at

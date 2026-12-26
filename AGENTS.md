@@ -37,6 +37,11 @@ installs: fixes to the installer belong there, not here. A change to one starter
   script with no byte-order mark in the local code page. It runs as `irm … | iex` inside the person's own window, so it
   never calls `exit`, which would close that window before they could read why: a problem throws, is reported, and the
   script stops. GitHub's Windows runner checks it on every pull request (`.github/workflows/windows.yml`).
+- **`getVersionId.sh` and `getVersionId.ps1` print a version and change nothing.** They read `/healthz` of the address given, or the
+  `RELEASE` line of `install.sh` on `main`, so that line's form is a promise to them and to `./squeryl update --latest`. What
+  they read came from another computer: print it only when it could name a version. The version alone goes to the standard output and
+  problems to the error output, because people put the result in a variable. Name no real installation in them.
+- **PowerShell cuts `--url=https://NAME` in two at the colon** when a script is run with `-File`. `getVersionId.ps1` joins it again.
 - **Each release changes one line in each starter:** `RELEASE` in `install.sh` and `$Release` in `install.ps1`, the same
   value; the Windows check fails when they differ. While it is empty, the starter says Squeryl isn't ready yet and stops
   before asking for anything; `SQUERYL_VERSION` overrides it for testing.

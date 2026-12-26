@@ -229,8 +229,46 @@ cd ~/Squeryl
 ./squeryl update <private-image-tag>
 ```
 
+If someone gives you the web address of a Squeryl that already runs the version you want, your own Squeryl can look it up
+and move to it, with that address in place of `https://squeryl.example.com`:
+
+```sh
+cd ~/Squeryl
+./squeryl update \
+  --url https://squeryl.example.com
+```
+
+(In PowerShell, put it all on one line, without the `\`.) `./squeryl update --latest` moves to the newest release instead.
+
+If it answers that it could not download Squeryl `--url`, your Squeryl is from before it could do this, and nothing was
+changed. Then [find the version](#finding-the-version) and give it to `./squeryl update` yourself.
+
 Squeryl needs to be running (`./squeryl start` if it isn't). It backs up first, then moves to the new version, and your
 data, settings and license carry over. `./squeryl status` shows which version you are on.
+
+### Finding the version
+To see which version a Squeryl runs, without updating anything, run this with its web address in place of
+`https://squeryl.example.com`:
+
+- **On a Mac or Linux:**
+
+  ```sh
+  curl -fsSL \
+    https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/getVersionId.sh |
+    sh -s -- \
+    --url=https://squeryl.example.com
+  ```
+
+- **On Windows, in PowerShell:**
+
+  ```powershell
+  $get = 'https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/getVersionId.ps1'
+  & ([scriptblock]::Create((irm $get))) `
+    --url=https://squeryl.example.com
+  ```
+
+Without `--url=…`, either one prints the newest release. `--format=json` prints JSON, and `--help`
+lists everything. They only look: nothing is changed.
 
 ### Going back
 If the new version does not start, or you would rather stay on the one before, run:

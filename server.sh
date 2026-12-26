@@ -64,7 +64,8 @@ SETTINGS
                             another name and another folder. Small letters, digits, - and _.
                             [Default: the account's name]
   SQUERYL_VERSION           The version to install. Usually the current release. On a Squeryl already here, the newer
-                            version to update it to.
+                            version to update it to. getVersionId.sh prints the current release, or the version another
+                            Squeryl runs.
                             [Default: the current release. A Squeryl already here stays on its version]
   SQUERYL_LICENSE_KEY_FILE  A file holding your license key, instead of being asked for it. It can be root's alone.
                             [Default: none, so it asks you]

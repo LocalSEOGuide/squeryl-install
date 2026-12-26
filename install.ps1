@@ -59,7 +59,8 @@ SETTINGS
   $env:SQUERYL_PROJECT           Its name in Docker. Usually squeryl. A second Squeryl needs another name and another
                                  folder. Small letters, digits, - and _.
                                  [Default: squeryl]
-  $env:SQUERYL_VERSION           The version to install. Usually the current release.
+  $env:SQUERYL_VERSION           The version to install. Usually the current release. getVersionId.ps1 prints that one,
+                                 or the one another Squeryl runs.
                                  [Default: the current release]
   $env:SQUERYL_LICENSE_KEY_FILE  A file holding your license key, instead of being asked for it.
                                  [Default: none, so it asks you]
