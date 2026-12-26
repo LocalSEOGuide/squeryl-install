@@ -47,10 +47,11 @@ EXAMPLES
 
 WHAT TO DO WITH IT
   Update a Squeryl you already have:   cd ~\Squeryl; ./squeryl update VERSION
-  Install that version:                $env:SQUERYL_VERSION = 'VERSION' before you run install.ps1
+  Install that version:                .\install.ps1 --version=VERSION
 
-  A Squeryl that has ./squeryl version can do both steps itself:
+  Both can also take the address themselves, and look the version up:
     cd ~\Squeryl; ./squeryl update --url https://squeryl.example.com
+    .\install.ps1 --version=https://squeryl.example.com
 
 More: https://github.com/LocalSEOGuide/squeryl-install
 '@

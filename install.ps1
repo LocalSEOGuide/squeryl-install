@@ -1,9 +1,10 @@
 # Installs Squeryl on this Windows computer. It needs only Docker Desktop and your license key, and it is short on
 # purpose, so you can read it.
 #
-# What it does: checks Docker Desktop is installed, running and set to Linux containers, asks for your license key,
-# checks that key with Squeryl's license service, makes a folder (Squeryl, in your home folder), downloads the Squeryl
-# image, copies the real installer out of that image, and runs it. Nothing is installed outside that folder and Docker.
+# What it does: looks up the current release, unless you name a version, checks Docker Desktop is installed, running and
+# set to Linux containers, asks for your license key, checks that key with Squeryl's license service, makes a folder
+# (Squeryl, in your home folder), downloads the Squeryl image, copies the real installer out of that image, and runs it.
+# Nothing is installed outside that folder and Docker.
 # Your key is kept in that folder and goes nowhere else. Run it in PowerShell, as yourself, not as an administrator:
 #
 #   irm https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.ps1 | iex
@@ -18,19 +19,20 @@
   Set-StrictMode -Version 2.0
 
   $Release = ''   # the current release, such as 0.1.0: set here each time one is published. Empty means none yet.
-  $Version = if ($env:SQUERYL_VERSION) { $env:SQUERYL_VERSION } else { $Release }
+  $Finder = 'https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/getVersionId.ps1'   # looks a version up
   $Dir = if ($env:SQUERYL_DIR) { $env:SQUERYL_DIR } else { Join-Path $HOME 'Squeryl' }
-  $Image = "ghcr.io/localseoguide/squeryl-tracker:$Version"     # what the image is called on this computer, wherever it came from
   $Source = if ($env:SQUERYL_IMAGE_SOURCE) { $env:SQUERYL_IMAGE_SOURCE } else { 'ghcr.io/squeryl-ai/squeryl-tracker' }   # where it downloads from
   $Service = if ($env:SQUERYL_LICENSE_SERVICE) { $env:SQUERYL_LICENSE_SERVICE } else { 'https://license.squeryl-ai.cloud/squeryl' }
   $Support = 'support@localseoguide.com'
   $Project = if ($env:SQUERYL_PROJECT) { $env:SQUERYL_PROJECT } else { 'squeryl' }
+  $Why = @{ Text = '' }   # why a look-up found no version
   $OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or [bool](Get-Variable -Name IsWindows -ValueOnly -ErrorAction SilentlyContinue)
   $Utf8 = New-Object System.Text.UTF8Encoding $false
   $Arrow = [string][char]0x25B6
   $Cross = [string][char]0x274C
   $Dots = [string][char]0x2026
   try { [Console]::OutputEncoding = $Utf8 } catch { }
+  try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
 
   function Say([string]$Text) { Write-Host $Text }
   function Show-Help {
@@ -45,7 +47,11 @@ HOW TO RUN IT
   Or download install.ps1, read it, and run:
   powershell -ExecutionPolicy Bypass -File .\install.ps1
 
+  It installs the current release, unless you name another version.
+
 OPTIONS
+  --version=VERSION              Install this version, such as 1.2.3.
+  --version=ADDRESS              Install the version that the Squeryl at this web address runs. Start it with https://
   --status                       Show what is on this computer: Docker and every Squeryl. It changes nothing.
   --dry-run                      Show what this command would do, with the settings you give it, and change nothing. It
                                  fails if the real one would refuse.
@@ -59,8 +65,8 @@ SETTINGS
   $env:SQUERYL_PROJECT           Its name in Docker. Usually squeryl. A second Squeryl needs another name and another
                                  folder. Small letters, digits, - and _.
                                  [Default: squeryl]
-  $env:SQUERYL_VERSION           The version to install. Usually the current release. getVersionId.ps1 prints that one,
-                                 or the one another Squeryl runs.
+  $env:SQUERYL_VERSION           The version to install, by its name only. --version overrides it, and takes an
+                                 address too.
                                  [Default: the current release]
   $env:SQUERYL_LICENSE_KEY_FILE  A file holding your license key, instead of being asked for it.
                                  [Default: none, so it asks you]
@@ -72,18 +78,23 @@ SETTINGS
                                  [Default: https://license.squeryl-ai.cloud/squeryl]
 
 EXAMPLES
+  A version you were given, or the version another Squeryl runs:
+    $get = 'https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.ps1'
+    & ([scriptblock]::Create((irm $get))) --version=1.2.3
+    & ([scriptblock]::Create((irm $get))) --version=https://squeryl.example.com
+
   In a folder of your choice:
     $env:SQUERYL_DIR = 'C:\Squeryl'
     irm https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.ps1 | iex
 
-  A second Squeryl on the same computer, with every setting:
+  A second Squeryl on the same computer, with every choice made:
     $env:SQUERYL_DIR = "$HOME\Squeryl-2"
     $env:SQUERYL_PROJECT = 'squeryl-2'
-    $env:SQUERYL_VERSION = '1.2.3'
     $env:SQUERYL_LICENSE_KEY_FILE = "$HOME\squeryl-key.txt"
-    irm https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.ps1 | iex
+    $get = 'https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.ps1'
+    & ([scriptblock]::Create((irm $get))) --version=1.2.3
 
-  An option, without saving the file first (--status, --dry-run or --help):
+  Any other option, without saving the file first (--status, --dry-run or --help):
     & ([scriptblock]::Create((irm https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.ps1))) --status
 
 AFTERWARDS
@@ -146,6 +157,22 @@ More: https://github.com/LocalSEOGuide/squeryl-install
     Say ''
     foreach ($r in $rows) { Say "  cd `"$($r[3])`"; ./squeryl status" }
   }
+  function Look-Up([string]$Asked) {   # --latest or --url=ADDRESS: the version getVersionId.ps1 prints for that, or $null with why in $Why.Text
+    $Why.Text = 'Could not look up which version to install. Check that this computer is online and try again.'
+    try { $code = [string](Invoke-RestMethod -Uri $Finder -TimeoutSec 15 -UseBasicParsing) } catch { return $null }
+    # In a PowerShell session of its own, so nothing it sets or ends reaches this one. It writes a problem to the error output.
+    $stderr = [Console]::Error
+    $problem = New-Object IO.StringWriter
+    $session = [powershell]::Create()
+    try {
+      [Console]::SetError($problem)
+      $found = @($session.AddScript($code).AddArgument($Asked).Invoke())
+    } finally { [Console]::SetError($stderr); $session.Dispose() }
+    if ($found.Count) { return [string]$found[-1] }
+    $said = $problem.ToString().Split("`n")[0].Trim()
+    if ($said) { $Why.Text = $said.TrimStart($Cross[0], ' ') }
+    return $null
+  }
   function Registry-Of([string]$Address) {   # the name a Docker login file uses for the registry in this image address
     $first = $Address.Split('/')[0]
     if ($first -eq 'docker.io' -or $first -eq 'index.docker.io') { return 'https://index.docker.io/v1/' }
@@ -157,20 +184,51 @@ More: https://github.com/LocalSEOGuide/squeryl-install
   try {
     $dryRun = $false
     $status = $false
-    foreach ($option in $args) {
+    $wanted = ''
+    for ($i = 0; $i -lt $args.Count; $i++) {
+      $option = [string]$args[$i]
+      $next = if ($i + 1 -lt $args.Count) { [string]$args[$i + 1] } else { '' }
       if (@('-h', '-help', '--help', 'help') -contains $option) { Show-Help; $global:LASTEXITCODE = 0; return }
+      elseif ($option -cmatch '^--version=.') {
+        $wanted = $option.Substring(10)
+        # Run as a file, PowerShell cuts --version=https://NAME in two at the colon, so what follows belongs to it.
+        if ($next -and -not $next.StartsWith('-')) { $wanted = $wanted.TrimEnd(':') + ':' + $next; $i++ }
+      }
+      elseif ($option -ceq '--version' -and $next -and -not $next.StartsWith('-')) { $wanted = $next; $i++ }
+      elseif (@('--version', '--version=') -ccontains $option) {
+        Fail 'Say which version: --version=1.2.3, or --version=https://squeryl.example.com for the one that Squeryl runs.'
+      }
       elseif ($option -eq '--status') { $status = $true }
       elseif ($option -eq '--dry-run') { $dryRun = $true }
       else { Fail "install.ps1 does not understand $option. To see what it can do: .\install.ps1 --help" }
     }
     if ($status) { Show-Status; $global:LASTEXITCODE = 0; return }
-    # Before anything else, and before asking for a key: until the first release, there is nothing to install.
-    if (-not $Version) {
-      Say "Squeryl isn't ready to install yet, so nothing was changed on this computer."
-      Say "Write to $Support and we'll let you know when it is."
-      $global:LASTEXITCODE = 1
-      return
+
+    # Which version: the one --version names, else SQUERYL_VERSION, else the current release. This comes before anything
+    # else, and before asking for a key, because until the first release there is nothing to install.
+    $Version = [string]$env:SQUERYL_VERSION
+    if ($wanted -match '[/:]') {   # a web address: no version has either in its name
+      $Version = Look-Up "--url=$wanted"
+      if (-not $Version) { Fail $Why.Text }
+      Say "$Arrow The Squeryl at $wanted runs $Version"
     }
+    elseif ($wanted) { $Version = $wanted }   # exactly as given
+    if (-not $Version) {
+      $Version = Look-Up '--latest'
+      if (-not $Version -and $Release) {
+        $Version = $Release
+        Say "Could not look up the current release, so this is the one this copy of install.ps1 names: $Version."
+      }
+      if (-not $Version) {
+        if ($Why.Text -notmatch 'released yet') { Fail $Why.Text }
+        Say "Squeryl isn't ready to install yet, so nothing was changed on this computer."
+        Say "Write to $Support and we'll let you know when it is."
+        $global:LASTEXITCODE = 1
+        return
+      }
+    }
+    $Image = "ghcr.io/localseoguide/squeryl-tracker:$Version"     # what the image is called on this computer, wherever it came from
+
     # This is the Windows installer. A Mac or Linux has install.sh; only the rehearsal runs this one elsewhere.
     if (-not $OnWindows -and $env:SQUERYL_PS_ON_UNIX -ne '1') {
       Fail 'This installer is for Windows. On a Mac or Linux, follow https://github.com/LocalSEOGuide/squeryl-install instead.'
@@ -250,7 +308,6 @@ More: https://github.com/LocalSEOGuide/squeryl-install
     if ($key -cnotmatch '^[A-Za-z0-9-]+$') { Fail 'That does not look like a license key. Copy it again from the email it came in.' }
 
     Say "$Arrow Checking your license key$Dots"
-    try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
     try {
       $body = Invoke-RestMethod -Method Post -Uri "$Service/download" -ContentType 'application/json' -Body ('{"key":"' + $key + '"}') -TimeoutSec 30 -UseBasicParsing
     } catch {

@@ -65,7 +65,7 @@ jobs:
           done
           # Git may have given these Windows line endings here, which sh can't read.
           for f in install.sh server.sh hostinger.sh getVersionId.sh; do tr -d '\r' < "$f" | sh -s -- --help | grep -q '^EXAMPLES'; done
-      - name: getVersionId prints a version, asked every way people ask, and refuses what is not one
+      - name: getVersionId prints a version, asked every way people ask, and refuses what is not one. install.ps1 uses it
         shell: powershell
         run: |
           # A stand-in for a Squeryl, on this computer: its version at /healthz, and one that is no version at /bad's port.
@@ -98,6 +98,18 @@ jobs:
           Same 'its exit code' $LASTEXITCODE 1
           Same 'no option is the current release' (Ask) (Ask --latest)
           if ((Ask --help) -notmatch 'EXAMPLES') { throw 'no help' }
+          # install.ps1 --version=ADDRESS looks it up the same way. A dry run, which changes nothing wherever it stops.
+          function Install { (powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 --dry-run @args 2>&1 | ForEach-Object { "$_" }) -join '|' }
+          foreach ($way in '--version=http://localhost:8411', '--version http://localhost:8411/brands/', '--version=localhost:8411') {
+            $words = @($way.Split(' '))
+            $out = Install @words
+            if ($out -notmatch 'runs 1\.2\.3') { throw "install.ps1 ${way}: $out" }
+            "ok: install.ps1 $way"
+          }
+          $out = Install --version=http://localhost:8412
+          if ($LASTEXITCODE -ne 1 -or $out -notmatch 'does not say which version') { throw "install.ps1, what is no version: $out" }
+          $out = Install --version=
+          if ($LASTEXITCODE -ne 1 -or $out -notmatch 'Say which version') { throw "install.ps1, no version given: $out" }
           $jobs | Remove-Job -Force
           $global:LASTEXITCODE = 0
       - name: This runner's Docker is running, with its Windows containers

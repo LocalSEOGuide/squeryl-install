@@ -43,6 +43,9 @@ SQUERYL_LICENSE_KEY_FILE=PATH-TO-THE-KEY-FILE sh squeryl-install.sh
 The first run downloads Squeryl, which can take a few minutes. It installs in `~/Squeryl`. If the person wants another
 folder, put `SQUERYL_DIR=` and that folder's full path, in quotes, before `sh`.
 
+It installs the current release. Only if the person gives you a version, or the web address of a Squeryl whose version they want,
+add `--version=` and what they gave you to the end of the last line, such as `--version=https://squeryl.example.com`.
+
 If it says Squeryl isn't ready to install yet, tell the person that, and stop. Don't look for another version to install.
 
 ## 4. Hand over the link

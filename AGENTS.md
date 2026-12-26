@@ -41,10 +41,23 @@ installs: fixes to the installer belong there, not here. A change to one starter
   `RELEASE` line of `install.sh` on `main`, so that line's form is a promise to them and to `./squeryl update --latest`. What
   they read came from another computer: print it only when it could name a version. The version alone goes to the standard output and
   problems to the error output, because people put the result in a variable. Name no real installation in them.
-- **PowerShell cuts `--url=https://NAME` in two at the colon** when a script is run with `-File`. `getVersionId.ps1` joins it again.
+- **PowerShell cuts `--url=https://NAME` in two at the colon** when a script is run with `-File`. `getVersionId.ps1`
+  joins it again, and so does `install.ps1` for `--version=`.
 - **Each release changes one line in each starter:** `RELEASE` in `install.sh` and `$Release` in `install.ps1`, the same
   value; the Windows check fails when they differ. While it is empty, the starter says Squeryl isn't ready yet and stops
-  before asking for anything; `SQUERYL_VERSION` overrides it for testing.
+  before asking for anything; `--version` overrides it for testing.
+- **With no version named, a starter installs what `getVersionId --latest` prints,** so a copy saved long ago installs the current
+  release too. Its own `RELEASE` line is only the fallback for when that can't be looked up, and it says so. It runs the published
+  `getVersionId`, so there is one look-up, not two: a change there reaches the starters as soon as it is on `main`, and the words
+  "released yet" are how they tell "no release" from "couldn't look".
+- **`hostinger.sh` asks for the version, with that release as the answer in brackets.** With none released and none named, it stops
+  before the sign-in: a new server takes 10 minutes to set up, which must not end in "nothing to install". `server.sh` stops as
+  early, but only where it would install a new Squeryl: a second run, `--prepare-only` and a post-install script need no version.
+- **`--version` takes a version, or anything with a `/` or `:` in it as an address,** which no version's name can hold. A version
+  is used exactly as given, whatever it looks like, so it has to be the image's own name for it. `install.sh`, `install.ps1`,
+  `server.sh` and `hostinger.sh` all take it, and it is the way to name a version in every document and example. The setting
+  `SQUERYL_VERSION` still works, because the scripts hand the version to each other in it and older commands use it. `--version`
+  overrides it.
 - **No token or secret, ever, even disguised.** GitHub revokes a token pushed to a public repository. The image's read token
   comes from the license service, for whoever holds a license key.
 - **`AI-INSTALL.md` is followed by other people's assistants.** Keep it to installing, and list an assistant under "Tested with" only
@@ -52,10 +65,10 @@ installs: fixes to the installer belong there, not here. A change to one starter
 - **Stay readable:** the README invites people to read the script, so a clever line costs more here than a long one.
 - **Show the whole of every command.** GitHub doesn't wrap a code block: a long line scrolls sideways, and macOS hides the
   scrollbar, so the page can show less than the copy button copies. Keep each line of a command in a document short, and
-  give the part that runs something (`| sh`) and anything a reader must fill in (`SQUERYL_VERSION=…`) a line of their own,
+  give the part that runs something (`| sh`) and anything a reader must fill in (`--version=…`) a line of their own,
   ending the line before it with `\` or `|`. Then only an address can ever be cut short, which a reader can see.
 - **Prove a change** by piping the script into `sh`, using a folder of your own (`SQUERYL_DIR`), an image already on the machine
-  (`SQUERYL_VERSION`), a key in a file (`SQUERYL_LICENSE_KEY_FILE`) and a stand-in service (`SQUERYL_LICENSE_SERVICE`), then read what it
+  (`--version`), a key in a file (`SQUERYL_LICENSE_KEY_FILE`) and a stand-in service (`SQUERYL_LICENSE_SERVICE`), then read what it
   printed as a customer would. `install.ps1` takes the same settings; on a Mac or Linux, in PowerShell 7, it runs only with
   `SQUERYL_PS_ON_UNIX=1`, which is how the tracker's rehearsal runs it (`sh install/rehearse.sh --powershell`).
 - **Changes go through a pull request.** People run this script straight from `main`, so a person reviews each change.

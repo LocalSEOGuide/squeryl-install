@@ -2,9 +2,10 @@
 # Installs Squeryl on this computer, a Mac or Linux. It needs only Docker (Docker Desktop on a Mac) and your license key,
 # and it is short on purpose, so you can read it.
 #
-# What it does: checks Docker is installed, running and usable, asks for your license key, checks that key with Squeryl's license service, makes a
-# folder (~/Squeryl, or SQUERYL_DIR), downloads the Squeryl image, copies the real installer out of that image, and runs it. Nothing is
-# installed outside that folder and Docker. Your key is kept in that folder and goes nowhere else.
+# What it does: looks up the current release, unless you name a version, checks Docker is installed, running and usable, asks for your
+# license key, checks that key with Squeryl's license service, makes a folder (~/Squeryl, or SQUERYL_DIR), downloads the Squeryl image,
+# copies the real installer out of that image, and runs it. Nothing is installed outside that folder and Docker. Your key is kept in that
+# folder and goes nowhere else.
 #
 #   curl -fsSL <address of this file> | sh
 #
@@ -23,7 +24,11 @@ HOW TO RUN IT
 
   Or download install.sh, read it, and run:  sh install.sh
 
+  It installs the current release, unless you name another version.
+
 OPTIONS
+  --version=VERSION         Install this version, such as 1.2.3.
+  --version=ADDRESS         Install the version that the Squeryl at this web address runs. Start it with https://
   --status                  Show what is on this computer: Docker and every Squeryl. It changes nothing.
   --dry-run                 Show what this command would do, with the settings you give it, and change nothing. It fails if
                             the real one would refuse.
@@ -37,8 +42,7 @@ SETTINGS
   SQUERYL_PROJECT           Its name in Docker. Usually squeryl. A second Squeryl needs another name and another folder.
                             Small letters, digits, - and _.
                             [Default: squeryl]
-  SQUERYL_VERSION           The version to install. Usually the current release. getVersionId.sh prints that one, or the
-                            one another Squeryl runs.
+  SQUERYL_VERSION           The version to install, by its name only. --version overrides it, and takes an address too.
                             [Default: the current release]
   SQUERYL_LICENSE_KEY_FILE  A file holding your license key, instead of being asked for it.
                             [Default: none, so it asks you]
@@ -53,6 +57,13 @@ EXAMPLES
   What is on this computer:
     curl -fsSL https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.sh | sh -s -- --status
 
+  A version you were given:
+    curl -fsSL https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.sh | sh -s -- --version=1.2.3
+
+  The version another Squeryl runs:
+    curl -fsSL https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.sh |
+      sh -s -- --version=https://squeryl.example.com
+
   What an install would do, without doing it:
     curl -fsSL https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.sh | sh -s -- --dry-run
 
@@ -64,9 +75,9 @@ EXAMPLES
     curl -fsSL https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.sh |
       SQUERYL_DIR="$HOME/Squeryl-2" SQUERYL_PROJECT=squeryl-2 sh
 
-  With every setting, from a copy you downloaded:
-    SQUERYL_DIR="$HOME/Squeryl-2" SQUERYL_PROJECT=squeryl-2 SQUERYL_VERSION=1.2.3 \
-      SQUERYL_LICENSE_KEY_FILE="$HOME/squeryl-key.txt" sh install.sh
+  With every choice made, from a copy you downloaded:
+    SQUERYL_DIR="$HOME/Squeryl-2" SQUERYL_PROJECT=squeryl-2 \
+      SQUERYL_LICENSE_KEY_FILE="$HOME/squeryl-key.txt" sh install.sh --version=1.2.3
 
 AFTERWARDS
   cd ~/Squeryl && ./squeryl help     (or the folder you chose)
@@ -75,20 +86,29 @@ More: https://github.com/LocalSEOGuide/squeryl-install
 EOF
 }
 
-dry_run="" status=""
-for option in "$@"; do
-  case "$option" in
+say()  { printf '%s\n' "$*"; }
+fail() { printf '❌ %s\n' "$*" >&2; exit 1; }
+
+dry_run="" status="" wanted=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --version=?*) wanted=${1#--version=} ;;
+    --version | --version=)
+      case "$1${2:-}" in --version | --version-* | --version=*)
+        fail "Say which version: --version=1.2.3, or --version=https://squeryl.example.com for the one that Squeryl runs." ;;
+      esac
+      wanted=$2; shift ;;
     --status) status=1 ;;
     --dry-run) dry_run=1 ;;
     -h | --help | help) show_help; exit 0 ;;
-    *) printf '❌ install.sh does not understand %s. To see what it can do: sh install.sh --help\n' "$option" >&2; exit 1 ;;
+    *) fail "install.sh does not understand $1. To see what it can do: sh install.sh --help" ;;
   esac
+  shift
 done
 
 RELEASE=""   # the current release, such as 0.1.0: set here each time one is published. Empty means none yet.
-VERSION=${SQUERYL_VERSION:-$RELEASE}
+FINDER=https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/getVersionId.sh   # looks a version up
 DIR=${SQUERYL_DIR:-$HOME/Squeryl}
-IMAGE=ghcr.io/localseoguide/squeryl-tracker:$VERSION     # what the image is called on this computer, wherever it came from
 SOURCE=${SQUERYL_IMAGE_SOURCE:-ghcr.io/squeryl-ai/squeryl-tracker}   # where it downloads from
 SERVICE=${SQUERYL_LICENSE_SERVICE:-https://license.squeryl-ai.cloud/squeryl}
 SUPPORT=support@localseoguide.com
@@ -96,8 +116,6 @@ PROJECT=${SQUERYL_PROJECT:-squeryl}
 # A login that is not a terminal's may not have Docker Desktop's folders on its PATH.
 PATH="$PATH:/usr/local/bin:/opt/homebrew/bin:/Applications/Docker.app/Contents/Resources/bin"
 
-say()  { printf '%s\n' "$*"; }
-fail() { printf '❌ %s\n' "$*" >&2; exit 1; }
 field() { printf '%s' "$1" | sed -n "s/.*\"$2\": *\"\([^\"]*\)\".*/\1/p" | head -n 1; }
 registry_of() {   # the name a Docker login file uses for the registry in this image address
   first=${1%%/*}
@@ -148,12 +166,35 @@ if [ -n "$status" ]; then   # it only looks: Docker is not started, and nothing 
   exit 0
 fi
 
-# Before anything else, and before asking for a key: until the first release, there is nothing to install.
+look_up() {   # look_up --latest | --url=ADDRESS: the version getVersionId.sh prints for that, or why there is none
+  finder=$(curl -fsSL -m 15 "$FINDER" 2>/dev/null </dev/null) ||
+    { say "Could not look up which version to install. Check that this computer is online and try again."; return 1; }
+  found=$(printf '%s\n' "$finder" | sh -s -- "$1" 2>&1) || { printf '%s\n' "$found" | sed -n 's/^❌ //p'; return 1; }
+  printf '%s\n' "$found" | tail -n 1   # the last line, because sh itself may have warned about something first
+}
+
+# Which version: the one --version names, else SQUERYL_VERSION, else the current release. This comes before anything else, and
+# before asking for a key, because until the first release there is nothing to install.
+case "$wanted" in
+  */* | *:*)   # a web address: no version has either in its name
+    VERSION=$(look_up "--url=$wanted") || fail "$VERSION"
+    say "▶ The Squeryl at $wanted runs $VERSION" ;;
+  ?*) VERSION=$wanted ;;   # exactly as given
+  *) VERSION=${SQUERYL_VERSION:-} ;;
+esac
 if [ -z "$VERSION" ]; then
-  say "Squeryl isn't ready to install yet, so nothing was changed on this computer."
-  say "Write to $SUPPORT and we'll let you know when it is."
-  exit 1
+  if latest=$(look_up --latest); then VERSION=$latest
+  elif [ -n "$RELEASE" ]; then
+    VERSION=$RELEASE
+    say "Could not look up the current release, so this is the one this copy of install.sh names: $VERSION."
+  else
+    case "$latest" in *"released yet"*) ;; *) fail "$latest" ;; esac
+    say "Squeryl isn't ready to install yet, so nothing was changed on this computer."
+    say "Write to $SUPPORT and we'll let you know when it is."
+    exit 1
+  fi
 fi
+IMAGE=ghcr.io/localseoguide/squeryl-tracker:$VERSION     # what the image is called on this computer, wherever it came from
 
 # A Mac uses Docker Desktop. Linux usually has Docker Engine, run by the system, though Docker Desktop exists there too.
 case "$(uname -s)" in

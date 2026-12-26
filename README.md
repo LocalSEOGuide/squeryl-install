@@ -3,7 +3,8 @@
 Squeryl tracks how AI answers talk about your brands. It runs on your own computer or server, and you need a license
 to use it. Your license key came by email, and installing sends a code to that same address.
 
-- [Install](#install): [on a Mac](#on-a-mac) · [with an AI assistant](#with-an-ai-assistant) ·
+- [Install](#install): [on a Mac](#on-a-mac) · [choosing a version](#choosing-a-version) ·
+  [with an AI assistant](#with-an-ai-assistant) ·
   [on Linux](#on-linux) · [on Windows 11](#on-windows-11) ·
   [on a Hostinger server](#on-a-hostinger-server) ·
   [on another server](#on-another-server)
@@ -23,14 +24,7 @@ to use it. Your license key came by email, and installing sends a code to that s
      sh
    ```
 
-   If you were given a private version of Squeryl to install, run this instead, with the version you were given in place
-   of `<private-image-tag>`:
-
-   ```sh
-   curl -fsSL \
-     https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.sh |
-     SQUERYL_VERSION=<private-image-tag> sh
-   ```
+   This installs the newest release. If you were given another version, see [Choosing a version](#choosing-a-version).
 
 3. Paste your license key when it asks.
 4. Open the link it prints. It walks you through the terms, your email code and the rest of setup.
@@ -47,6 +41,34 @@ curl -fsSL \
 ```
 
 Every command below then runs in that folder, in place of `~/Squeryl`. `./squeryl status` says which folder it is in.
+
+### Choosing a version
+You only need this if someone gave you a version of Squeryl to install, or the web address of a Squeryl that already runs the
+version you want. Otherwise, the commands above and below install the newest release by themselves.
+
+Put what you were given in place of `<version-or-address>`: a version, such as `1.2.3` or a private image tag, or an address,
+such as `https://squeryl.example.com`. Given an address, the installer asks that Squeryl which version it runs, and
+installs the same one. Include the `https://`.
+
+- **On a Mac or Linux:**
+
+  ```sh
+  curl -fsSL \
+    https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.sh |
+    sh -s -- \
+    --version=<version-or-address>
+  ```
+
+- **On Windows, in PowerShell:**
+
+  ```powershell
+  $get = 'https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.ps1'
+  & ([scriptblock]::Create((irm $get))) `
+    --version=<version-or-address>
+  ```
+
+For a server, `hostinger.sh` and `server.sh` take `--version` in the same way: use the Mac or Linux command, with that script's
+name in place of `install.sh`.
 
 ### With an AI assistant
 If you use an AI assistant that can run commands on your computer, you can give it this prompt instead:
@@ -83,14 +105,7 @@ installation on a server".
      iex
    ```
 
-   If you were given a private version of Squeryl to install, run this instead, with the version you were given in place
-   of `<private-image-tag>`:
-
-   ```powershell
-   $env:SQUERYL_VERSION = '<private-image-tag>'
-   irm https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.ps1 |
-     iex
-   ```
+   This installs the newest release. If you were given another version, see [Choosing a version](#choosing-a-version).
 
 3. Paste your license key when it asks, and open the link it prints.
 
@@ -113,11 +128,10 @@ person or for several, and you need no domain name.
      sh
    ```
 
-   If you were given a private version of Squeryl to install, put `SQUERYL_VERSION=<private-image-tag>` before `sh`, with the
-   version you were given in place of `<private-image-tag>`.
+   It offers the newest release. If you were given another version, see [Choosing a version](#choosing-a-version).
 3. Your browser opens at Hostinger. Sign in and press **Allow**.
-4. Answer its questions: which server, where it should be, the account and folder for Squeryl, its web address, and your
-   license key. All but the place and the key have an answer ready: press Return to take it.
+4. Answer its questions: which server, where it should be, the account and folder for Squeryl, its web address, the
+   version, and your license key. All but the place and the key have an answer ready: press Return to take it.
 5. After about 10 minutes it prints a link. Open it to finish setup.
 
 **Your own domain:** type it when asked for the web address. If Hostinger looks after that domain's DNS, the script adds the record.
@@ -153,8 +167,7 @@ the server ([below](#an-address-of-your-own)).
      sh
    ```
 
-   If you were given a private version of Squeryl to install, put `SQUERYL_VERSION=<private-image-tag>` before `sh`, with the
-   version you were given in place of `<private-image-tag>`.
+   This installs the newest release. If you were given another version, see [Choosing a version](#choosing-a-version).
 2. Paste your license key when it asks. If the server isn't Hostinger's, it asks for the web address too.
 3. Open the link it prints, in your own browser.
 
@@ -177,8 +190,8 @@ Neither of these changes anything on the server:
 
 - **What is here:** end the command with `sh -s -- --status` in place of `sh`. It lists Docker, Traefik and every Squeryl, with
   each one's settings and the command that says more about it.
-- **What a command would do:** end it with `sh -s -- --dry-run`, with the same settings before `sh`. It says what each step
-  would do, and fails if the real command would refuse.
+- **What a command would do:** end it with `sh -s -- --dry-run`, with the same settings before `sh` and the same `--version`
+  after it. It says what each step would do, and fails if the real command would refuse.
 
 `install.sh` has both too, and so does `install.ps1`, whose `--help` shows how to give it an option.
 
