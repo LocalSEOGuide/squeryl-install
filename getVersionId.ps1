@@ -46,12 +46,14 @@ EXAMPLES
     .\getVersionId.ps1 --url=https://squeryl.example.com --format=json
 
 WHAT TO DO WITH IT
-  Update a Squeryl you already have:   cd ~\Squeryl; ./squeryl update VERSION
+  Update a Squeryl you already have:   cd ~\Squeryl; ./squeryl update --version=VERSION
   Install that version:                .\install.ps1 --version=VERSION
 
   Both can also take the address themselves, and look the version up:
-    cd ~\Squeryl; ./squeryl update --url https://squeryl.example.com
+    cd ~\Squeryl; ./squeryl update --version=https://squeryl.example.com
     .\install.ps1 --version=https://squeryl.example.com
+
+  With no --version, both use the current release.
 
 More: https://github.com/LocalSEOGuide/squeryl-install
 '@

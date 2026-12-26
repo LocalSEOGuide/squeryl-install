@@ -38,9 +38,12 @@ installs: fixes to the installer belong there, not here. A change to one starter
   never calls `exit`, which would close that window before they could read why: a problem throws, is reported, and the
   script stops. GitHub's Windows runner checks it on every pull request (`.github/workflows/windows.yml`).
 - **`getVersionId.sh` and `getVersionId.ps1` print a version and change nothing.** They read `/healthz` of the address given, or the
-  `RELEASE` line of `install.sh` on `main`, so that line's form is a promise to them and to `./squeryl update --latest`. What
-  they read came from another computer: print it only when it could name a version. The version alone goes to the standard output and
-  problems to the error output, because people put the result in a variable. Name no real installation in them.
+  `RELEASE` line of `install.sh` on `main`, so that line's form is a promise to them, and to a Squeryl from before
+  `./squeryl update` ran them, which reads it itself. **Every newer Squeryl runs them, as published, when it updates,** so a change
+  here reaches all of them at once: keep `--latest`, the version as the last line printed, the reason on the first line of a
+  problem, and the words "released yet". What they read came from another computer: print it only when it could name a version.
+  The version alone goes to the standard output and problems to the error output, because people put the result in a variable.
+  Name no real installation in them.
 - **PowerShell cuts `--url=https://NAME` in two at the colon** when a script is run with `-File`. `getVersionId.ps1`
   joins it again, and so does `install.ps1` for `--version=`.
 - **Each release changes one line in each starter:** `RELEASE` in `install.sh` and `$Release` in `install.ps1`, the same
