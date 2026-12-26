@@ -225,36 +225,25 @@ Traefik and stops. Never put a license key or a password in such a script.
 copies of your backups somewhere else.
 
 ## Update
-Squeryl does not update by itself. When there is a new version, open **Terminal** (on Windows, **PowerShell**; on
-Linux, a terminal) and run this, with the new version's number in place of `<version>`, and your Squeryl folder in
-place of `~/Squeryl` if you chose another:
+Squeryl does not update by itself. To move to the newest release, open **Terminal** (on Windows, **PowerShell**; on
+Linux, a terminal) and run this, with your Squeryl folder in place of `~/Squeryl` if you chose another:
 
 ```sh
 cd ~/Squeryl
-./squeryl update <version>
+./squeryl update
 ```
 
-If you were given a private version of Squeryl, run this instead, with the version you were given in place of
-`<private-image-tag>`:
+If someone gave you a version, or the web address of a Squeryl that already runs the version you want, put it in place of
+`<version-or-address>`, just as when [installing](#choosing-a-version):
 
 ```sh
 cd ~/Squeryl
-./squeryl update <private-image-tag>
+./squeryl update --version=<version-or-address>
 ```
 
-If someone gives you the web address of a Squeryl that already runs the version you want, your own Squeryl can look it up
-and move to it, with that address in place of `https://squeryl.example.com`:
-
-```sh
-cd ~/Squeryl
-./squeryl update \
-  --url https://squeryl.example.com
-```
-
-(In PowerShell, put it all on one line, without the `\`.) `./squeryl update --latest` moves to the newest release instead.
-
-If it answers that it could not download Squeryl `--url`, your Squeryl is from before it could do this, and nothing was
-changed. Then [find the version](#finding-the-version) and give it to `./squeryl update` yourself.
+If it can't find a version, it says why and changes nothing. If it asks which version, can't download `--version=…` or
+doesn't understand it, your Squeryl is from before it could do this, and nothing was changed either. Then
+[find the version](#finding-the-version) and run `./squeryl update` with the version alone after it.
 
 Squeryl needs to be running (`./squeryl start` if it isn't). It backs up first, then moves to the new version, and your
 data, settings and license carry over. `./squeryl status` shows which version you are on.
