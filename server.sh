@@ -33,8 +33,8 @@ THE WEB ADDRESS
   SQUERYL_ADDRESS, or change to it later with ./squeryl address.
 
 RUNNING IT AGAIN
-  It is safe at any time. It adds what is missing, and a SQUERYL_ADDRESS or SQUERYL_VERSION that differs from what is
-  there is changed to match, with a backup before a new version. What you don't name stays as it is, and so do your data
+  It is safe at any time. It adds what is missing, and a SQUERYL_ADDRESS or --version that differs from what is there
+  is changed to match, with a backup before a new version. What you don't name stays as it is, and so do your data
   and your license key.
 
 HOW TO RUN IT
@@ -44,6 +44,10 @@ HOW TO RUN IT
   Or download server.sh, read it, and run:  sh server.sh
 
 OPTIONS
+  --version=VERSION         Install this version, such as 1.2.3. On a Squeryl already here, the newer version to update it to.
+  --version=ADDRESS         The same, with the version that the Squeryl at this web address runs. Start it with https://
+                            Without --version, a new Squeryl gets the current release, and one already here stays as it is.
+                            Until the first release there is none to get, so a new one needs --version.
   --prepare-only            Set up Docker and Traefik, then stop. It also stops there when nobody is present to answer, as in
                             a hosting provider's post-install script.
   --status                  Show what is on this server: Docker, Traefik and every Squeryl. It changes nothing.
@@ -63,9 +67,7 @@ SETTINGS
   SQUERYL_PROJECT           Its name in Docker. Usually the account's name. A second Squeryl under the same account needs
                             another name and another folder. Small letters, digits, - and _.
                             [Default: the account's name]
-  SQUERYL_VERSION           The version to install. Usually the current release. On a Squeryl already here, the newer
-                            version to update it to. getVersionId.sh prints the current release, or the version another
-                            Squeryl runs.
+  SQUERYL_VERSION           The version, by its name only. --version overrides it, and takes an address too.
                             [Default: the current release. A Squeryl already here stays on its version]
   SQUERYL_LICENSE_KEY_FILE  A file holding your license key, instead of being asked for it. It can be root's alone.
                             [Default: none, so it asks you]
@@ -87,7 +89,11 @@ EXAMPLES
 
   What an update would do, without doing it:
     curl -fsSL https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/server.sh |
-      SQUERYL_VERSION=1.2.3 sh -s -- --dry-run
+      sh -s -- --version=1.2.3 --dry-run
+
+  The version another Squeryl runs:
+    curl -fsSL https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/server.sh |
+      sh -s -- --version=https://squeryl.example.com
 
   At an address of your own:
     curl -fsSL https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/server.sh |
@@ -106,7 +112,7 @@ EXAMPLES
       SQUERYL_DIR=/home/squeryl/squeryl-2 SQUERYL_PROJECT=squeryl-2 sh
 
   From your own computer, with copies of server.sh and install.sh in /srv/squeryl on the server, and every choice made:
-    ssh -t root@server.example.com 'cd /srv/squeryl && SQUERYL_ACCOUNT=squeryl SQUERYL_DIR=/home/squeryl/squeryl-2 SQUERYL_PROJECT=squeryl-2 SQUERYL_ADDRESS=squeryl-2.example.com SQUERYL_VERSION=1.2.3 SQUERYL_STARTER_URL=file:///srv/squeryl/install.sh sh server.sh'
+    ssh -t root@server.example.com 'cd /srv/squeryl && SQUERYL_ACCOUNT=squeryl SQUERYL_DIR=/home/squeryl/squeryl-2 SQUERYL_PROJECT=squeryl-2 SQUERYL_ADDRESS=squeryl-2.example.com SQUERYL_STARTER_URL=file:///srv/squeryl/install.sh sh server.sh --version=1.2.3'
 
 AFTERWARDS
   su - squeryl                       (or the account you chose)
@@ -118,6 +124,7 @@ EOF
 
 ACCOUNT=${SQUERYL_ACCOUNT:-squeryl}
 STARTER=${SQUERYL_STARTER_URL:-https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/install.sh}
+FINDER=https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/getVersionId.sh   # looks a version up
 SUPPORT=support@localseoguide.com
 TRAEFIK=traefik:v3.8
 TRAEFIK_DIR=/docker/traefik
@@ -131,15 +138,22 @@ plan() { printf '%-9s %s\n' "$1" "$2"; }
 
 # All of it is in functions, called on the last line, so a download that is cut short runs nothing.
 main() {
-  prepare_only="" dry_run="" status=""
-  for option in "$@"; do
-    case "$option" in
+  prepare_only="" dry_run="" status="" wanted=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --version=?*) wanted=${1#--version=} ;;
+      --version | --version=)
+        case "$1${2:-}" in --version | --version-* | --version=*)
+          fail "Say which version: --version=1.2.3, or --version=https://squeryl.example.com for the one that Squeryl runs." ;;
+        esac
+        wanted=$2; shift ;;
       --prepare-only) prepare_only=1 ;;
       --dry-run) dry_run=1 ;;
       --status) status=1 ;;
       -h | --help | help) show_help; return ;;
-      *) fail "server.sh does not understand $option. To see what it can do: sh server.sh --help" ;;
+      *) fail "server.sh does not understand $1. To see what it can do: sh server.sh --help" ;;
     esac
+    shift
   done
   [ "$(id -u)" = 0 ] || fail "Run this as root: put sudo before sh at the end of the command."
   if [ -n "$status" ]; then show_status; return; fi
@@ -150,6 +164,7 @@ main() {
   id=""; [ ! -r /etc/os-release ] || id=$(. /etc/os-release && printf '%s' "${ID:-}")
   [ "$id" = ubuntu ] || fail "This sets up a server running Ubuntu. On another Linux, install Docker yourself, then use install.sh."
 
+  [ -n "$prepare_only" ] || choose_version   # first, so that with no version to install it stops before anything is changed
   need_docker
   need_traefik
   if [ -z "$prepare_only" ]; then install_squeryl
@@ -345,10 +360,53 @@ TRAEFIK_FILE
 
 # --- Squeryl --------------------------------------------------------------------------------------------------------------
 
-install_squeryl() {
+look_up() {   # look_up --latest | --url=ADDRESS: the version getVersionId.sh prints for that, or why there is none
+  finder=$(curl -fsSL -m 15 "$FINDER" 2>/dev/null </dev/null) ||
+    { say "Could not look up which version to install. Check that this server is online and try again."; return 1; }
+  found=$(printf '%s\n' "$finder" | sh -s -- "$1" 2>&1) || { printf '%s\n' "$found" | sed -n 's/^❌ //p'; return 1; }
+  printf '%s\n' "$found" | tail -n 1   # the last line, because sh itself may have warned about something first
+}
+
+choose_version() {   # what --version names, which overrides SQUERYL_VERSION: a version as it is, or the one the Squeryl at an address runs
+  case "$wanted" in
+    */* | *:*)   # a web address: no version has either in its name
+      SQUERYL_VERSION=$(look_up "--url=$wanted") || fail "$SQUERYL_VERSION"
+      say "▶ The Squeryl at $wanted runs $SQUERYL_VERSION" ;;
+    ?*) SQUERYL_VERSION=$wanted ;;
+  esac
+  if [ -n "${SQUERYL_VERSION:-}" ]; then export SQUERYL_VERSION; return; fi
+
+  # None named. One already here stays on its own, and with nobody here to type a key none is installed. A new one gets the current
+  # release from install.sh, so without a release there is nothing to install, and the server is left as it is.
+  if already_here || nobody_here; then return; fi
+  release=$(look_up --latest) && return
+  case "$release" in *"released yet"*) ;; *) return ;; esac   # not known: install.sh has the last word
+  case "$0" in
+    *server.sh) again="sh $0" ;;
+    *) again="curl -fsSL https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/server.sh | sh -s --" ;;   # piped into sh
+  esac
+  fail "No version of Squeryl has been released yet, so say which one to use, with --version. Nothing was changed.
+
+   A version you were given, in place of VERSION:
+     $again --version=VERSION
+
+   Or the version another Squeryl runs, with its web address in place of this one:
+     $again --version=https://squeryl.example.com
+
+   Everything this can do, with examples:
+     $again --help"
+}
+
+already_here() {   # is the Squeryl that is meant on this server? Its account's $home and its $folder, either way
   home=$(getent passwd "$ACCOUNT" | cut -d: -f6 || true)
   folder=${SQUERYL_DIR:-${home:-/home/$ACCOUNT}/Squeryl}
-  if [ -n "$home" ] && [ -f "$folder/.env" ]; then
+  [ -n "$home" ] && [ -f "$folder/.env" ]
+}
+
+nobody_here() { [ -z "${SQUERYL_LICENSE_KEY_FILE:-}" ] && ! ( : < /dev/tty ) 2>/dev/null; }   # to type the license key
+
+install_squeryl() {
+  if already_here; then
     if dry; then match_settings; return; fi
     cd "$home"
     say "✅ Squeryl $(setting PS_IMAGE_TAG) is already here, in $folder"
@@ -361,7 +419,7 @@ install_squeryl() {
     address_works
     return
   fi
-  if [ -z "${SQUERYL_LICENSE_KEY_FILE:-}" ] && ! ( : < /dev/tty ) 2>/dev/null; then
+  if nobody_here; then
     if dry; then plan Squeryl "would not be installed, because nobody is here to type the license key"; return; fi
     say "✅ This server is ready for Squeryl. To install it, sign in to the server and run the same command again."
     return

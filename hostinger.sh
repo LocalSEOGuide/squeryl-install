@@ -26,8 +26,8 @@ HOW TO RUN IT
 
   Your browser opens at Hostinger, where you sign in and approve. Hostinger's approval covers your whole account and
   can't be limited to one server, so the script keeps a short list of what it may ask for, and signs out when it ends.
-  Then it asks which server, the account and folder for Squeryl there, its web address and your license key, and does the
-  rest. All but the key have an answer ready: press Return to take it.
+  Then it asks which server, the account and folder for Squeryl there, its web address, the version and your license key,
+  and does the rest. All but the key have an answer ready: press Return to take it.
 
   A new server is set up with Ubuntu 26.04, in the location you choose. One that is already set up with Ubuntu is used as it
   is. This script never buys, erases or reinstalls a server.
@@ -42,6 +42,10 @@ RUNNING IT AGAIN
   one or want another beside it. Nothing you don't name is changed.
 
 OPTIONS
+  --version=VERSION         Install this version, such as 1.2.3, or update a Squeryl already there to it.
+  --version=ADDRESS         The same, with the version that the Squeryl at this web address runs. Start it with https://
+                            Without --version, it asks about a new Squeryl, and offers the current release. One already
+                            there stays as it is. Until the first release there is none to offer, so --version is needed.
   --status                  Show your servers, every Squeryl on them with its web address, and your domains. To look inside a
                             server it puts an SSH key there for a moment. It changes nothing else.
   --status --format=json    The same and every domain's DNS records, for a program to read. It prints nothing but the JSON.
@@ -65,9 +69,8 @@ SETTINGS
                             [Default: none, so it asks, and offers Squeryl in the account's home folder]
   SQUERYL_PROJECT           Its name in Docker, and the start of its ready-made address. Usually the account's name.
                             [Default: the account's name, with a number after it for a second one]
-  SQUERYL_VERSION           The version to install, or to update a Squeryl already there to. The current release is the one
-                            install.sh names. getVersionId.sh prints it, or the version another Squeryl runs.
-                            [Default: the current release. A Squeryl already there stays on its version]
+  SQUERYL_VERSION           The version, by its name only. --version overrides it, and takes an address too.
+                            [Default: none, so it asks, and offers the current release]
   SQUERYL_SIGN_IN_WAIT      How many seconds to wait for you to approve the sign-in.
                             [Default: 300]
 
@@ -90,6 +93,10 @@ SETTINGS
 EXAMPLES
   Set up a server, or add to one:
     curl -fsSL https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/hostinger.sh | sh
+
+  With a version you were given, or the address of a Squeryl that runs it:
+    curl -fsSL https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/hostinger.sh |
+      sh -s -- --version=https://squeryl.example.com
 
   Your servers, and every Squeryl on them:
     curl -fsSL https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/hostinger.sh | sh -s -- --status
@@ -114,8 +121,9 @@ AUTH=${SQUERYL_HOSTINGER_AUTH:-https://auth.hostinger.com}
 API=${SQUERYL_HOSTINGER_API:-https://developers.hostinger.com}
 SERVER_SCRIPT=${SQUERYL_SERVER_SCRIPT_URL:-https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/server.sh}
 WAIT=${SQUERYL_SIGN_IN_WAIT:-300}
-ACCOUNT=${SQUERYL_ACCOUNT:-} DIR=${SQUERYL_DIR:-} PROJECT=${SQUERYL_PROJECT:-} ADDRESS=${SQUERYL_ADDRESS:-}
+ACCOUNT=${SQUERYL_ACCOUNT:-} DIR=${SQUERYL_DIR:-} PROJECT=${SQUERYL_PROJECT:-} ADDRESS=${SQUERYL_ADDRESS:-} VERSION=${SQUERYL_VERSION:-}
 OAUTH=$AUTH/api/external/v1/oauth-server
+FINDER=https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/getVersionId.sh   # looks a version up
 SUPPORT=support@localseoguide.com
 MARK=squeryl-setup   # every SSH key this script makes is named squeryl-setup-…, so one left behind can be found
 
@@ -124,9 +132,15 @@ fail() { printf '❌ %s\n' "$*" >&2; exit 1; }
 
 # All of it is in functions, called on the last line, so a download that is cut short runs nothing.
 main() {
-  only_look="" format=""
+  only_look="" format="" wanted=""
   while [ $# -gt 0 ]; do
     case "$1" in
+      --version=?*) wanted=${1#--version=} ;;
+      --version | --version=)
+        case "$1${2:-}" in --version | --version-* | --version=*)
+          fail "Say which version: --version=1.2.3, or --version=https://squeryl.example.com for the one that Squeryl runs." ;;
+        esac
+        wanted=$2; shift ;;
       --status) only_look=1 ;;
       --format=json | --format=txt) format=${1#--format=} ;;
       --format*) fail "Choose --format=txt or --format=json." ;;
@@ -147,6 +161,8 @@ main() {
   [ -z "$key_file" ] || [ -r "$key_file" ] || fail "Cannot read $key_file."
   ADDRESS=$(printf %s "$ADDRESS" | tr '[:upper:]' '[:lower:]' | sed 's,^https://,,; s,/$,,')
   [ -z "$ADDRESS" ] || is_name "$ADDRESS" || fail "$ADDRESS is not a web address Squeryl can use. It needs a name such as squeryl.example.com."
+
+  [ -n "$only_look" ] || choose_version
 
   work=$(mktemp -d "${TMPDIR:-/tmp}/squeryl.XXXXXX") token="" client="" listener="" our_key="" connected="" vps="" vps_new="" CODE="" quiet="" patience=60
   trap leave EXIT
@@ -707,7 +723,7 @@ free_name() {   # free_name NAME COLUMN: NAME, or NAME-2, NAME-3… if a Squeryl
 # them come before anything is changed.
 ask_about_squeryl() {
   [ -f "$work/squeryls" ] || : > "$work/squeryls"   # a new server has none
-  if somebody && { [ -z "$ACCOUNT" ] || [ -z "$DIR" ] || [ -z "$ADDRESS" ]; }; then
+  if somebody && { [ -z "$ACCOUNT" ] || [ -z "$DIR" ] || [ -z "$ADDRESS" ] || [ -z "$VERSION" ]; }; then
     say ""
     say "Press Return to take the answer in brackets."
   fi
@@ -746,6 +762,11 @@ ask_about_squeryl() {
   done
   ! taken 4 "https://$ADDRESS" || fail "Another Squeryl on this server already has $ADDRESS. Choose another name."
 
+  while [ -z "$VERSION" ]; do
+    if somebody; then question "The version: this one, another, or the address of a Squeryl that runs it [$release] " "$release"; else answer=$release; fi
+    version_from "$answer" || say "$why"
+  done
+
   license=""
   if [ -n "$key_file" ]; then license=$(tr -d ' \r\n' < "$key_file"); is_key "$license" || fail "What is in $key_file does not look like a license key."; fi
   while [ -z "$license" ]; do
@@ -755,7 +776,7 @@ ask_about_squeryl() {
     if is_key "$answer"; then license=$answer; else say "That does not look like a license key. Copy it again from the email it came in."; fi
   done
   say ""
-  say "▶ Installing Squeryl under the account $ACCOUNT, in $DIR, at https://$ADDRESS"
+  say "▶ Installing Squeryl $VERSION under the account $ACCOUNT, in $DIR, at https://$ADDRESS"
 }
 
 is_key() { case "$1" in "" | *[!A-Za-z0-9-]*) return 1 ;; esac; }
@@ -862,10 +883,49 @@ EOF
 
 # --- Squeryl --------------------------------------------------------------------------------------------------------------
 
+look_up() {   # look_up --latest | --url=ADDRESS: the version getVersionId.sh prints for that, or why there is none
+  finder=$(curl -fsSL -m 15 "$FINDER" 2>/dev/null </dev/null) ||
+    { say "Could not look up which version to install. Check that this computer is online and try again."; return 1; }
+  found=$(printf '%s\n' "$finder" | sh -s -- "$1" 2>&1) || { printf '%s\n' "$found" | sed -n 's/^❌ //p'; return 1; }
+  printf '%s\n' "$found" | tail -n 1   # the last line, because sh itself may have warned about something first
+}
+
+version_from() {   # version_from TEXT: into $VERSION, as it is, or the one the Squeryl at that address runs. Fails with $why
+  case "$1" in
+    */* | *:*)   # a web address: no version has either in its name
+      why=$(look_up "--url=$1") || return 1
+      VERSION=$why
+      say "▶ The Squeryl at $1 runs $VERSION" ;;
+    *) VERSION=$1 ;;
+  esac
+}
+
+choose_version() {   # before anything else: what was named, or the release to offer when it asks. With neither, there is nothing to install
+  if [ -n "$wanted" ]; then version_from "$wanted" || fail "$why"; fi
+  [ -z "$VERSION" ] || return 0
+  release=$(look_up --latest) || {
+    case "$release" in *"released yet"*) ;; *) fail "$release" ;; esac
+    case "$0" in
+      *hostinger.sh) again="sh $0" ;;
+      *) again="curl -fsSL https://raw.githubusercontent.com/LocalSEOGuide/squeryl-install/main/hostinger.sh | sh -s --" ;;   # piped into sh
+    esac
+    fail "No version of Squeryl has been released yet, so say which one to use, with --version. Nothing was changed.
+
+   A version you were given, in place of VERSION:
+     $again --version=VERSION
+
+   Or the version another Squeryl runs, with its web address in place of this one:
+     $again --version=https://squeryl.example.com
+
+   Everything this can do, with examples:
+     $again --help"
+  }
+}
+
 check_first() {   # asks server.sh what it would refuse, before a DNS record or anything else is changed for it
   settings=""
   setting SQUERYL_ACCOUNT "$ACCOUNT"; setting SQUERYL_DIR "$DIR"; setting SQUERYL_PROJECT "$PROJECT"; setting SQUERYL_ADDRESS "$ADDRESS"
-  setting SQUERYL_VERSION "${SQUERYL_VERSION:-}"; setting SQUERYL_STAGING "${SQUERYL_STAGING:-}"
+  setting SQUERYL_VERSION "$VERSION"; setting SQUERYL_STAGING "${SQUERYL_STAGING:-}"
   setting SQUERYL_STARTER_URL "${SQUERYL_STARTER_URL:-}"; setting SQUERYL_IMAGE_SOURCE "${SQUERYL_IMAGE_SOURCE:-}"
   setting SQUERYL_LICENSE_SERVICE "${SQUERYL_LICENSE_SERVICE:-}"
   if [ -n "$fresh" ]; then
@@ -879,6 +939,7 @@ check_first() {   # asks server.sh what it would refuse, before a DNS record or 
   on_server "cd $there && env$settings$known sh server.sh --dry-run" < /dev/null > "$work/plan" 2>&1 || {
     say ""
     grep -vE '^(Docker|Traefik|Account)  |^$' "$work/plan" >&2 || true
+    [ -z "$vps_new" ] || fail "So Squeryl was not installed. $vps_name itself is set up. Once that is put right, run the same command again."
     fail "So nothing was changed. Once that is put right, run the same command again."
   }
 }
