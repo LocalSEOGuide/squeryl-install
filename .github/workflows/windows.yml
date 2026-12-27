@@ -35,15 +35,6 @@ jobs:
           if (-not $sh[0].Success -or -not $ps[0].Success) { throw 'a RELEASE line is missing' }
           if ($sh[1].Value -ne $ps[1].Value) { throw "install.sh says '$($sh[1].Value)' and install.ps1 says '$($ps[1].Value)'" }
           "both say '$($sh[1].Value)'"
-      - name: Piped into iex, with no release yet, it says so and leaves the window open
-        shell: powershell
-        run: |
-          $out = & { Invoke-Expression (Get-Content -Raw install.ps1) } 6>&1 | Out-String
-          $out
-          if ($LASTEXITCODE -ne 1) { throw "exited $LASTEXITCODE, not 1" }
-          if ($out -notmatch "isn't ready to install yet") { throw 'did not say it is not ready' }
-          'the window is still open'
-          $global:LASTEXITCODE = 0
       - name: Asked for help, it gives it, saved as a file or not
         shell: powershell
         run: |
@@ -99,7 +90,15 @@ jobs:
           Same 'no option is the current release' (Ask) (Ask --latest)
           if ((Ask --help) -notmatch 'EXAMPLES') { throw 'no help' }
           # install.ps1 --version=ADDRESS looks it up the same way. A dry run, which changes nothing wherever it stops.
-          function Install { (powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 --dry-run @args 2>&1 | ForEach-Object { "$_" }) -join '|' }
+          # It downloads getVersionId.ps1 for that, and a download can fail for a moment. Only that is tried again.
+          function Install {
+            foreach ($try in 1..3) {
+              $said = (powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 --dry-run @args 2>&1 | ForEach-Object { "$_" }) -join '|'
+              if ($said -notmatch 'Could not look up') { break }
+              Start-Sleep -Seconds 5
+            }
+            $said
+          }
           foreach ($way in '--version=http://localhost:8411', '--version http://localhost:8411/brands/', '--version=localhost:8411') {
             $words = @($way.Split(' '))
             $out = Install @words
@@ -130,6 +129,28 @@ jobs:
             Start-Sleep -Seconds 2
           }
           "docker here runs $(docker version --format '{{.Server.Os}}') containers"
+          $global:LASTEXITCODE = 0
+      - name: Piped into iex with no version named, it says why it stops and leaves the window open
+        shell: powershell
+        # With no release yet, that there is none. Once there is one, it gets as far as this runner's Docker.
+        run: |
+          $want = "isn't ready to install yet"
+          if ((Get-Content -Raw install.ps1) -match "(?m)^  \`$Release = '[^']") { $want = 'Switch to Linux containers' }
+          $stderr = [Console]::Error
+          # It looks the release up on the internet, where a download can fail for a moment. Only that is tried again.
+          foreach ($try in 1..3) {
+            $problem = New-Object IO.StringWriter   # the starter writes a problem to the error output itself, past the streams
+            [Console]::SetError($problem)
+            try { $out = & { Invoke-Expression (Get-Content -Raw install.ps1) } 6>&1 | Out-String } finally { [Console]::SetError($stderr) }
+            $code = $LASTEXITCODE
+            $out += $problem.ToString()
+            $out
+            if ($out -match $want -or $out -notmatch 'Could not look up') { break }
+            Start-Sleep -Seconds 5
+          }
+          if ($code -ne 1) { throw "exited $code, not 1" }
+          if ($out -notmatch $want) { throw "did not say: $want" }
+          'the window is still open'
           $global:LASTEXITCODE = 0
       - name: Given a version, it stops at Docker, says how to switch to Linux containers, and makes no folder
         shell: powershell
